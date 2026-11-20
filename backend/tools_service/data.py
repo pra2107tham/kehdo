@@ -68,6 +68,9 @@ _STATIONS = [
      "city": "Hyderabad", "aliases": ["secunderabad", "hyderabad", "सिकंदराबाद", "हैदराबाद"]},
     {"code": "MAS", "name": "MGR Chennai Central", "local": "चेन्नई सेंट्रल",
      "city": "Chennai", "aliases": ["chennai", "madras", "चेन्नई", "मद्रास"]},
+    {"code": "HWH", "name": "Howrah Junction", "local": "हावड़ा जंक्शन",
+     "city": "Kolkata", "aliases": ["howrah", "kolkata", "calcutta", "हावड़ा",
+                                    "कोलकाता", "कलकत्ता"]},
 ]
 
 # The city name the user reads, for "all stations in <city>" options.
@@ -77,6 +80,7 @@ _CITY_LOCAL = {
     "Hyderabad": "हैदराबाद", "Chennai": "चेन्नई", "Ahmedabad": "अहमदाबाद",
     "Surat": "सूरत", "Jaipur": "जयपुर", "Varanasi": "वाराणसी",
     "Lucknow": "लखनऊ", "Patna": "पटना", "Bhopal": "भोपाल",
+    "Kolkata": "कोलकाता",
 }
 
 _CITY_ALIASES = {
@@ -91,6 +95,7 @@ _CITY_ALIASES = {
     "Chennai": ["chennai", "madras", "चेन्नई", "मद्रास"],
     "Ahmedabad": ["ahmedabad", "amdavad", "अहमदाबाद"],
     "Varanasi": ["varanasi", "banaras", "kashi", "वाराणसी", "बनारस", "काशी"],
+    "Kolkata": ["kolkata", "calcutta", "howrah", "कोलकाता", "कलकत्ता", "हावड़ा"],
 }
 
 # --- trains ------------------------------------------------------------------
@@ -200,6 +205,38 @@ _TRAINS = [
          {"code": "SL", "label": "Sleeper", "fare": 615, "availability": "waiting list 9"},
          {"code": "3A", "label": "AC 3 Tier", "fare": 1655, "availability": "seats available"},
      ]},
+    # Added because these pairs returned nothing at all: Delhi-Jaipur,
+    # Delhi-Patna, Delhi-Kolkata and Chennai-Bengaluru are among the first
+    # routes anyone tries, and Kolkata had no station in the table either.
+    # Day trains, so chair car rather than sleeper — the class list is what
+    # the review screen offers, and offering a berth on a five-hour Shatabdi
+    # reads as fiction.
+    {"no": "12015", "dest": "JP", "name": "Ajmer Shatabdi", "arr": "10:40",
+     "stops": [("NDLS", "06:05")],
+     "classes": [
+         {"code": "CC", "label": "Chair Car", "fare": 835, "availability": "seats available"},
+         {"code": "EC", "label": "Executive", "fare": 1670, "availability": "seats available"},
+     ]},
+    {"no": "12302", "dest": "HWH", "name": "Howrah Rajdhani", "arr": "09:55",
+     "stops": [("NDLS", "16:55"), ("PNBE", "05:00")],
+     "classes": [
+         {"code": "3A", "label": "AC 3 Tier", "fare": 2640, "availability": "seats available"},
+         {"code": "2A", "label": "AC 2 Tier", "fare": 3820, "availability": "waiting list 6"},
+         {"code": "1A", "label": "AC First", "fare": 6410, "availability": "RAC"},
+     ]},
+    {"no": "12007", "dest": "SBC", "name": "Mysuru Shatabdi", "arr": "11:00",
+     "stops": [("MAS", "06:00")],
+     "classes": [
+         {"code": "CC", "label": "Chair Car", "fare": 790, "availability": "seats available"},
+         {"code": "EC", "label": "Executive", "fare": 1545, "availability": "RAC"},
+     ]},
+    {"no": "12161", "dest": "MAS", "name": "CSMT Chennai Express", "arr": "17:30",
+     "stops": [("CSMT", "20:10"), ("DR", "20:28"), ("PUNE", "00:15")],
+     "classes": [
+         {"code": "SL", "label": "Sleeper", "fare": 695, "availability": "seats available"},
+         {"code": "3A", "label": "AC 3 Tier", "fare": 1865, "availability": "waiting list 14"},
+         {"code": "2A", "label": "AC 2 Tier", "fare": 2710, "availability": "RAC"},
+     ]},
 ]
 
 _DURATIONS = {
@@ -207,6 +244,7 @@ _DURATIONS = {
     "12951": "15h 35m", "12137": "15h 35m", "11007": "04h 00m", "12124": "03h 15m",
     "12290": "09h 50m", "12618": "20h 15m", "12559": "13h 45m", "12802": "16h 10m",
     "12627": "23h 15m", "12701": "10h 25m", "12009": "07h 15m", "12955": "11h 20m",
+    "12015": "04h 35m", "12302": "17h 00m", "12007": "05h 00m", "12161": "21h 20m",
 }
 
 
@@ -287,6 +325,10 @@ _PROFILE = {
     "12701": {"days": [1, 1, 1, 1, 1, 1, 1], "km": 708},
     "12009": {"days": [1, 1, 1, 1, 1, 1, 0], "km": 493},
     "12955": {"days": [1, 1, 1, 1, 1, 1, 1], "km": 1158},
+    "12015": {"days": [1, 1, 1, 1, 1, 1, 0], "km": 308},
+    "12302": {"days": [1, 1, 1, 1, 1, 1, 1], "km": 1451},
+    "12007": {"days": [1, 1, 1, 1, 1, 1, 1], "km": 362},
+    "12161": {"days": [0, 1, 0, 1, 0, 1, 0], "km": 1279},
 }
 
 
@@ -308,6 +350,10 @@ _TRAIN_LOCAL = {
     "12618": "मंगला लक्षद्वीप एक्सप्रेस",
     "12559": "शिव गंगा एक्सप्रेस",
     "12802": "पुरुषोत्तम एक्सप्रेस",
+    "12015": "अजमेर शताब्दी",
+    "12302": "हावड़ा राजधानी",
+    "12007": "मैसूरु शताब्दी",
+    "12161": "सीएसएमटी चेन्नई एक्सप्रेस",
     "12627": "कर्नाटक एक्सप्रेस",
     "12701": "हुसैनसागर एक्सप्रेस",
     "12009": "शताब्दी एक्सप्रेस",
