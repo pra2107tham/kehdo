@@ -65,8 +65,10 @@ async def tickets(request: Request) -> JSONResponse:
     return JSONResponse(booking.list_tickets(request.query_params.get("user", "me")))
 
 
-@mcp.custom_route("/healthz", methods=["GET"])
-async def healthz(request: Request) -> JSONResponse:
+# /healthz is answered by Google's frontend on *.run.app and never
+# reaches the container, so the check lives at /health.
+@mcp.custom_route("/health", methods=["GET"])
+async def health(request: Request) -> JSONResponse:
     return JSONResponse(
         {
             "ok": True,

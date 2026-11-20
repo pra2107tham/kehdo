@@ -36,6 +36,13 @@ goes in.
 
 The script prints the gateway URL and the line to put in `eas.json`.
 
+It is deployed and live:
+
+    https://kehdo-gateway-3dfymjck7a-el.a.run.app/health
+
+The `demo` and `production` profiles in `eas.json` already point at it, so a
+build needs no further wiring.
+
 ## 2. App → standalone APK
 
 ```sh
@@ -47,7 +54,7 @@ Put the Cloud Run host into `eas.json` under `build.demo.env` — as
 `wss://`, not `https://`, because the app opens a WebSocket:
 
 ```json
-"EXPO_PUBLIC_GATEWAY_URL": "wss://kehdo-gateway-xxxx.a.run.app"
+"EXPO_PUBLIC_GATEWAY_URL": "wss://kehdo-gateway-3dfymjck7a-el.a.run.app"
 ```
 
 Then build and install:

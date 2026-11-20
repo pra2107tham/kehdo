@@ -12,7 +12,7 @@ so the `tools` service replaces them by swapping the toolset in `agent.py`.
     cp .env.example .env     # put your AI Studio key in GOOGLE_API_KEY
     uv run uvicorn gateway.main:api --reload --port 8000
 
-    curl localhost:8000/healthz
+    curl localhost:8000/health
 
 Then connect a WebSocket to `ws://localhost:8000/ws/voice?user=demo&lang=hi`.
 The frame protocol is documented at the top of `gateway/main.py`.

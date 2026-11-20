@@ -90,8 +90,8 @@ async def _evict(session_id: str) -> None:
         await asyncio.wait_for(asyncio.shield(task), timeout=5)
 
 
-@api.get("/healthz")
-def healthz() -> dict[str, Any]:
+@api.get("/health")
+def health() -> dict[str, Any]:
     return {
         "ok": True,
         "model": agent.MODEL,
@@ -113,7 +113,7 @@ async def proxy(name: str, request: Request) -> Any:
     if not agent.TOOLS_URL:  # in-process fallback covers tickets only
         return data_tools.list_tickets(request.query_params.get("user", "me"))
     url = agent.TOOLS_URL.removesuffix("/mcp") + f"/api/{name}"
-    async with httpx.AsyncClient(timeout=10) as client:
+    async with httpx.AsyncClient(timeout=10, headers=agent.tools_headers()) as client:
         r = await client.get(url, params=dict(request.query_params))
     r.raise_for_status()
     return r.json()
@@ -124,7 +124,7 @@ async def passenger_write(action: str, request: Request) -> Any:
     """Add or remove a saved traveller. Not money, so no confirm token."""
     if action not in ("save", "remove"):
         raise HTTPException(404, action)
-    async with httpx.AsyncClient(timeout=10) as client:
+    async with httpx.AsyncClient(timeout=10, headers=agent.tools_headers()) as client:
         r = await client.post(
             agent.TOOLS_URL.removesuffix("/mcp") + f"/api/passengers/{action}",
             json=await request.json(),
@@ -137,7 +137,7 @@ async def passenger_write(action: str, request: Request) -> Any:
 async def book(request: Request) -> Any:
     """Book from the tap UI. Same guard as the voice path: the token is minted
     here because the user tapped, and spent by the tools service."""
-    async with httpx.AsyncClient(timeout=15) as client:
+    async with httpx.AsyncClient(timeout=15, headers=agent.tools_headers()) as client:
         r = await client.post(
             agent.TOOLS_URL.removesuffix("/mcp") + "/api/book",
             json={**(await request.json()), "confirm_token": _mint_confirm_token()},
@@ -155,7 +155,7 @@ async def cancel(request: Request) -> Any:
     and the screen says "cancelled" only when this returns CANCELLED.
     """
     pnr = (await request.json()).get("pnr", "")
-    async with httpx.AsyncClient(timeout=10) as client:
+    async with httpx.AsyncClient(timeout=10, headers=agent.tools_headers()) as client:
         r = await client.post(
             agent.TOOLS_URL.removesuffix("/mcp") + "/api/cancel",
             json={"pnr": pnr, "confirm_token": _mint_confirm_token()},
@@ -211,7 +211,7 @@ def _mint_confirm_token() -> str:
     if not agent.TOOLS_URL:
         return data_tools.issue_confirm_token()
     url = agent.TOOLS_URL.removesuffix("/mcp") + "/api/confirm-token"
-    r = httpx.post(url, timeout=5)
+    r = httpx.post(url, timeout=5, headers=agent.tools_headers())
     r.raise_for_status()
     return r.json()["confirm_token"]
 

@@ -15,6 +15,20 @@ const BASE = (process.env.EXPO_PUBLIC_GATEWAY_URL ?? 'ws://localhost:8000').repl
   'http'
 );
 
+// Bundled data is a convenience for working on screens with no gateway
+// running. It must never stand in for a real one: a build pointed at a live
+// gateway that quietly serves bundled tickets looks like a working app and
+// shows the user someone else's journey. Off localhost the error travels, and
+// `Async` renders it with a retry.
+const MOCKS_OK = BASE.includes('localhost') || BASE.includes('127.0.0.1');
+
+const orBundled =
+  <T,>(bundled: T) =>
+  (err: unknown): T => {
+    if (MOCKS_OK) return bundled;
+    throw err;
+  };
+
 export type Ticket = {
   pnr: string;
   train_no: string;
@@ -123,10 +137,11 @@ async function get<T>(path: string, params: Record<string, string> = {}): Promis
 export const fetchTickets = (user = 'me') =>
   get<{ tickets: Ticket[] }>('tickets', { user })
     .then((r) => r.tickets ?? [])
-    .catch(() => MOCK_TICKETS_DATA);
+    .catch(orBundled(MOCK_TICKETS_DATA));
 
 export const fetchTrainInfo = (trainNo: string) =>
-  get<TrainInfo>('train', { train_no: trainNo }).catch(() => {
+  get<TrainInfo>('train', { train_no: trainNo }).catch((err) => {
+    if (!MOCKS_OK) throw err;
     const t = MOCK_TRAINS_DATA.find((x) => x.train_no === trainNo) || MOCK_TRAINS_DATA[0];
     return {
       train_no: t.train_no,
@@ -153,35 +168,39 @@ export const fetchTrainInfo = (trainNo: string) =>
   });
 
 export const fetchLiveStatus = (trainNo: string) =>
-  get<LiveStatus>('live', { train_no: trainNo }).catch(() => ({
-    ...MOCK_LIVE_STATUS,
-    train_no: trainNo || MOCK_LIVE_STATUS.train_no,
-  }));
+  get<LiveStatus>('live', { train_no: trainNo }).catch((err) => {
+    if (!MOCKS_OK) throw err;
+    return { ...MOCK_LIVE_STATUS, train_no: trainNo || MOCK_LIVE_STATUS.train_no };
+  });
 
 export const fetchPnr = (pnr: string) =>
-  get<Ticket & { error?: string }>('pnr', { pnr }).catch(() => {
-    return MOCK_PNR_DATA[pnr] || MOCK_TICKETS_DATA[0];
+  get<Ticket & { error?: string }>('pnr', { pnr }).catch((err) => {
+    if (!MOCKS_OK) throw err;
+    // Only an exact match, even locally: falling back to the first bundled
+    // ticket showed a stranger's journey under whatever PNR was typed.
+    return MOCK_PNR_DATA[pnr] ?? Promise.reject(err);
   });
 
 export const fetchPassengers = (user = 'me') =>
   get<{ passengers: Passenger[] }>('passengers', { user })
     .then((r) => r.passengers ?? [])
-    .catch(() => MOCK_PASSENGERS_DATA);
+    .catch(orBundled(MOCK_PASSENGERS_DATA));
 
 export const findStations = (q: string) =>
   get<{ candidates: Station[] }>('stations', { q })
     .then((r) => r.candidates ?? [])
-    .catch(() =>
-      MOCK_STATIONS_DATA.filter(
+    .catch((err) => {
+      if (!MOCKS_OK) throw err;
+      return MOCK_STATIONS_DATA.filter(
         (s) =>
           s.name.toLowerCase().includes(q.toLowerCase()) ||
           s.code.toLowerCase().includes(q.toLowerCase()) ||
           (s.local && s.local.includes(q)) ||
           s.city_local.includes(q)
-      )
-    );
+      );
+    });
 
 export const searchTrains = (from: string, to: string, date: string) =>
   get<{ trains: Train[] }>('trains', { from, to, date })
     .then((r) => r.trains ?? [])
-    .catch(() => MOCK_TRAINS_DATA);
+    .catch(orBundled(MOCK_TRAINS_DATA));

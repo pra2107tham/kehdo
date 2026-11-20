@@ -8,6 +8,7 @@ gateway/skills/, loaded on demand, so the prompt stays short.
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -142,6 +143,36 @@ def _thinking() -> Optional[types.GenerateContentConfig]:
 # the tools service is not running.
 TOOLS_URL = os.getenv("KEHDO_TOOLS_URL", "http://127.0.0.1:9100/mcp")
 
+# Reaching the tools service: Cloud Run counts a request as internal only if it
+# leaves through a VPC, and ours does not, so `--ingress internal` shut the
+# gateway out along with the internet (a flat 404). The wall is IAM instead:
+# the tools service accepts nothing without this token, which only a service
+# account inside the project can mint.
+#
+# The dict is reused, not rebuilt, so refreshing it reaches the MCP toolset
+# that was handed the same object.
+#
+# ponytail: refreshed on use; a single voice session running past the 50 minute
+# mark keeps a stale MCP header. Per-request minting if that ever matters.
+_HEADERS: dict[str, str] = {}
+_EXPIRES = 0.0
+
+
+def tools_headers() -> dict[str, str]:
+    """Bearer token for the tools service; empty when it is a local process."""
+    global _EXPIRES
+    if not TOOLS_URL.startswith("https://"):
+        return _HEADERS
+    if time.time() > _EXPIRES:
+        import google.auth.transport.requests
+        import google.oauth2.id_token
+
+        _HEADERS["Authorization"] = "Bearer " + google.oauth2.id_token.fetch_id_token(
+            google.auth.transport.requests.Request(), TOOLS_URL.removesuffix("/mcp")
+        )
+        _EXPIRES = time.time() + 2700  # the token itself lasts an hour
+    return _HEADERS
+
 
 class _McpToolset(McpToolset):
     """Same BLOCKING behaviour as every other tool (docs/02 §5)."""
@@ -153,7 +184,8 @@ class _McpToolset(McpToolset):
 def _data_tools() -> list[Any]:
     if not TOOLS_URL:
         return [_with_behavior(FunctionTool(f)) for f in data_tools.ALL]
-    return [_McpToolset(connection_params=StreamableHTTPConnectionParams(url=TOOLS_URL))]
+    return [_McpToolset(connection_params=StreamableHTTPConnectionParams(
+        url=TOOLS_URL, headers=tools_headers()))]
 
 
 def build_agent() -> Agent:
