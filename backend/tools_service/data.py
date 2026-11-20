@@ -290,6 +290,32 @@ _PROFILE = {
 }
 
 
+_TRAIN_LOCAL = {
+    "11021": "चालुक्य एक्सप्रेस",
+    "17221": "एलटीटी तिरुपति एक्सप्रेस",
+    "12163": "दादर तिरुपति सुपरफास्ट",
+    "11042": "सीएसएमटी तिरुपति एक्सप्रेस",
+    "12951": "मुंबई राजधानी",
+    "12137": "पंजाब मेल",
+    "11007": "डेक्कन एक्सप्रेस",
+    "12124": "डेक्कन क्वीन",
+    "12290": "नागपुर दुरंतो",
+    "12618": "मंगला लक्षद्वीप एक्सप्रेस",
+    "12559": "शिव गंगा एक्सप्रेस",
+    "12802": "पुरुषोत्तम एक्सप्रेस",
+    "12627": "कर्नाटक एक्सप्रेस",
+    "12701": "हुसैनसागर एक्सप्रेस",
+    "12009": "शताब्दी एक्सप्रेस",
+    "12955": "जयपुर सुपरफास्ट",
+}
+
+
+def _local_name(train_no: str) -> str:
+    """The train's name in Devanagari; a return service shares its partner's."""
+    pair = str(int(train_no) + (1 if int(train_no) % 2 else -1))
+    return _TRAIN_LOCAL.get(train_no) or _TRAIN_LOCAL.get(pair) or ""
+
+
 def _profile(train_no: str) -> dict[str, Any]:
     """Run days and distance, falling back to the paired service's."""
     pair = str(int(train_no) + (1 if int(train_no) % 2 else -1))
@@ -306,6 +332,7 @@ def _station(code: str) -> Optional[dict[str, Any]]:
 _TICKETS: dict[str, dict[str, Any]] = {
     "8412330071": {
         "pnr": "8412330071", "train_no": "11021", "name": "Chalukya Express",
+        "local": "चालुक्य एक्सप्रेस",
         "date": "2026-11-21", "from_code": "DR", "to_code": "TPTY",
         "travel_class": "3A", "status": "CONFIRMED", "coach": "B2",
         "berths": ["21, lower"], "total_fare": 2245,

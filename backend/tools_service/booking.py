@@ -5,7 +5,7 @@ from __future__ import annotations
 import secrets
 from typing import Any, Optional
 
-from .data import _CANCEL_FLAT, _TICKETS, _cancel_charge, _train
+from .data import _CANCEL_FLAT, _TICKETS, _cancel_charge, _local_name, _train
 from .rail import _find_class
 
 # Confirm. The model cannot mint one: it never calls issue_confirm_token.
@@ -69,10 +69,14 @@ def create_booking(
         return {"error": "no passengers in the draft"}
     train = _train(train_no)
     booking = {
-        "pnr": "8" + secrets.token_hex(4)[:9].upper(),
+        # A real PNR is ten digits, and people read it off the ticket into a
+        # form that accepts nothing else. Hex here looked fine until the PNR
+        # screen rejected every booking this service made.
+        "pnr": f"8{secrets.randbelow(10**9):09d}",
         "status": "CONFIRMED",
         "train_no": train_no,
         "name": train["name"] if train else train_no,
+        "local": _local_name(train_no),
         "date": date, "travel_class": cls["code"],
         "from_code": train["stops"][0][0] if train else "",
         # the last entry of `stops` is an origin-side stop, not where the
@@ -148,9 +152,11 @@ def list_tickets(user_id: str) -> dict[str, Any]:
       {"tickets": [{pnr, train_no, name, date, from_code, to_code, travel_class, status}]}
     """
     return {"tickets": [
-        {k: t[k] for k in
-         ("pnr", "train_no", "name", "date", "from_code", "to_code",
-          "travel_class", "status")}
+        {**{k: t[k] for k in
+            ("pnr", "train_no", "name", "date", "from_code", "to_code",
+             "travel_class", "status")},
+         "local": t.get("local") or _local_name(t["train_no"]),
+         **_endpoint_names(t)}
         for t in sorted(_TICKETS.values(), key=lambda t: t["date"])
     ]}
 
@@ -169,5 +175,22 @@ def ticket_status(pnr: str) -> dict[str, Any]:
         return {"error": f"no ticket with PNR {pnr} on this account"}
     return {"pnr": pnr, "status": t["status"], "coach": t["coach"],
             "berths": t["berths"], "paid": t["total_fare"], "currency": "INR",
-            "train_no": t["train_no"], "name": t["name"], "date": t["date"],
+            "from_code": t["from_code"], "to_code": t["to_code"],
+            "passengers": t.get("passengers", []),
+            "train_no": t["train_no"], "name": t["name"],
+            "local": t.get("local") or _local_name(t["train_no"]), "date": t["date"],
+            # A code is what the railway calls the station; a name is what the
+            # passenger calls it. The screen needs both.
+            **_endpoint_names(t),
             "travel_class": t["travel_class"]}
+
+
+def _endpoint_names(t: dict[str, Any]) -> dict[str, Any]:
+    """Devanagari names for the two ends of a journey, when we have them."""
+    from . import stations
+
+    out = {}
+    for side in ("from", "to"):
+        s = stations.by_code(t.get(f"{side}_code", "") or "")
+        out[f"{side}_local"] = (s["local"] or s["name"]) if s else t.get(f"{side}_code", "")
+    return out

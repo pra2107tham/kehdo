@@ -101,6 +101,32 @@ mcp.custom_route("/api/passengers", methods=["GET"])(
 mcp.custom_route("/api/stations", methods=["GET"])(
     _json(lambda r: rail.find_stations(r.query_params.get("q", "")))
 )
+
+
+@mcp.custom_route("/api/cancel", methods=["POST"])
+async def cancel(request: Request) -> JSONResponse:
+    """Spend the token the gateway minted and cancel for real."""
+    body = await request.json()
+    return JSONResponse(
+        booking.cancel_booking(body.get("pnr", ""), body.get("confirm_token", ""))
+    )
+
+
+@mcp.custom_route("/api/passengers/save", methods=["POST"])
+async def save_passenger(request: Request) -> JSONResponse:
+    body = await request.json()
+    return JSONResponse(passengers.save_passenger(**body))
+
+
+@mcp.custom_route("/api/passengers/remove", methods=["POST"])
+async def remove_passenger(request: Request) -> JSONResponse:
+    body = await request.json()
+    return JSONResponse(passengers.remove_passenger(**body))
+
+
+mcp.custom_route("/api/cancel-preview", methods=["GET"])(
+    _json(lambda r: booking.cancel_preview(r.query_params.get("pnr", "")))
+)
 mcp.custom_route("/api/trains", methods=["GET"])(
     _json(lambda r: rail.search_trains(
         r.query_params.get("from", ""), r.query_params.get("to", ""),

@@ -1,107 +1,129 @@
+// रद्द और रिफंड — a money screen. Every figure comes from cancel_preview,
+// and it says "cancelled" only once the service has actually cancelled it.
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Speech from 'expo-speech';
-import { Colors, Radii, Sizes, Typography } from '../src/theme/tokens';
+import { CheckCircle2 } from 'lucide-react-native';
+import { Async, Button, Card, Inset, Row, Screen } from '../src/ui/kit';
+import { useAsync } from '../src/ui/useAsync';
+import { usePrefs } from '../src/prefs';
+import { Colors, Typography } from '../src/theme/tokens';
 
-export default function CancelTicketScreen() {
+const BASE = (process.env.EXPO_PUBLIC_GATEWAY_URL ?? 'ws://localhost:8000').replace(/^ws/, 'http');
+const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+
+type Preview = {
+  pnr: string;
+  paid: number;
+  charge: number;
+  refund: number;
+  refund_days: string;
+};
+
+export default function CancelScreen() {
+  const { pnr } = useLocalSearchParams<{ pnr?: string }>();
   const router = useRouter();
-  const [cancelled, setCancelled] = useState(false);
+  const { lang, voiceReplies, speechRate } = usePrefs();
+  const [done, setDone] = useState<{ refund: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState('');
 
-  const confirmCancel = () => {
-    setCancelled(true);
-    Speech.speak(
-      'आपका टिकट रद्द हो गया है। दो हजार पाँच रुपये 3 से 5 कार्य दिवस में आपके खाते में वापस आ जाएँगे।',
-      { language: 'hi-IN', rate: 0.92 }
-    );
+  const preview = useAsync<Preview>(
+    () =>
+      fetch(`${BASE}/api/cancel-preview?pnr=${encodeURIComponent(String(pnr ?? ''))}`).then((r) =>
+        r.json()
+      ),
+    [pnr]
+  );
+
+  const doCancel = async (refund: number) => {
+    setBusy(true);
+    setFailed('');
+    try {
+      const r = await fetch(`${BASE}/api/cancel`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ pnr }),
+      }).then((x) => x.json());
+
+      // Only the service can say a ticket is cancelled. Anything else is a
+      // failure, however it is worded.
+      if (r.status !== 'CANCELLED') {
+        setFailed(r.error ?? 'टिकट रद्द नहीं हो पाया। कुछ देर में फिर कोशिश कीजिए।');
+        return;
+      }
+      setDone({ refund: r.refund ?? refund });
+      if (voiceReplies) {
+        Speech.speak(
+          `आपका टिकट रद्द हो गया है। ${r.refund ?? refund} रुपये तीन से पाँच दिन में वापस आ जाएँगे।`,
+          { language: lang === 'mr' ? 'mr-IN' : 'hi-IN', rate: speechRate }
+        );
+      }
+    } catch {
+      setFailed('अभी रद्द नहीं हो पाया। इंटरनेट देखिए और फिर कोशिश कीजिए।');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  if (cancelled) {
+  if (done) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.body}>
-          <View style={styles.card}>
-            <Text style={styles.headline}>टिकट रद्द हो गया</Text>
-            <Text style={styles.desc}>
-              ₹2,005 आपके Google Pay (UPI) खाते में 3–5 दिनों में वापस आ जाएँगे।
-            </Text>
+      <Screen title="रद्द और रिफंड">
+        <Card>
+          <View style={styles.doneHead}>
+            <CheckCircle2 size={26} color={Colors.greenText} />
+            <Text style={styles.doneTitle}>टिकट रद्द हो गया</Text>
           </View>
-          <Pressable onPress={() => router.replace('/home')} style={styles.keepBtn}>
-            <Text style={styles.keepText}>होम पर जाएँ</Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
+          <Text style={styles.body}>
+            {rupees(done.refund)} आपके उसी खाते में तीन से पाँच दिन में वापस आ जाएँगे।
+          </Text>
+          <Button label="होम पर जाइए" onPress={() => router.replace('/home')} />
+        </Card>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.body}>
-        <Text style={styles.headline}>क्या आप टिकट रद्द करना चाहती हैं?</Text>
-        <View style={styles.card}>
-          <Text style={styles.subTitle}>रिफ़ंड का हिसाब (आसान भाषा में)</Text>
-          <View style={styles.row}>
-            <Text style={styles.label}>आपने दिया</Text>
-            <Text style={styles.val}>₹2,245</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>रद्द करने का शुल्क (Demo)</Text>
-            <Text style={[styles.val, { color: Colors.red }]}>- ₹240</Text>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.row}>
-            <Text style={styles.totalLabel}>वापस मिलेंगे</Text>
-            <Text style={[styles.totalVal, { color: Colors.greenText }]}>₹2,005</Text>
-          </View>
-          <Text style={styles.note}>पैसा 3–5 दिनों में उसी UPI खाते में वापस आएगा।</Text>
-        </View>
-
-        <Pressable onPress={() => router.back()} style={styles.keepBtn}>
-          <Text style={styles.keepText}>नहीं, टिकट रहने दें</Text>
-        </Pressable>
-        <Pressable onPress={confirmCancel} style={styles.cancelConfirmBtn}>
-          <Text style={styles.cancelConfirmText}>हाँ, टिकट रद्द कीजिए</Text>
-        </Pressable>
-      </View>
-    </SafeAreaView>
+    <Screen title="रद्द और रिफंड">
+      <Async state={preview} retry={preview.retry}>
+        {(p) => (
+          <>
+            <Card>
+              <Text style={styles.ask}>क्या यह टिकट रद्द करना है?</Text>
+              <Inset>
+                <Row label="पीएनआर" value={p.pnr} />
+                <Row label="आपने दिया" value={rupees(p.paid)} />
+                <Row label="रद्द करने का शुल्क" value={`− ${rupees(p.charge)}`} />
+              </Inset>
+              <Inset style={styles.refundBox}>
+                <Text style={styles.refundLabel}>आपको वापस मिलेंगे</Text>
+                <Text style={styles.refund}>{rupees(p.refund)}</Text>
+                <Text style={styles.days}>{p.refund_days} दिन में, उसी खाते में</Text>
+              </Inset>
+              {!!failed && <Text style={styles.failed}>{failed}</Text>}
+            </Card>
+            <Button
+              label={busy ? 'रद्द किया जा रहा है…' : 'हाँ, रद्द कीजिए'}
+              onPress={() => !busy && doCancel(p.refund)}
+              tone="danger"
+            />
+            <Button label="रहने दीजिए" onPress={() => router.back()} tone="quiet" />
+          </>
+        )}
+      </Async>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.bg },
-  body: { flex: 1, padding: 24, justifyContent: 'center' },
-  headline: { fontFamily: Typography.bold, fontSize: 24, color: Colors.ink, marginBottom: 16 },
-  card: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.card,
-    padding: Sizes.cardPadding,
-    marginBottom: 16,
-  },
-  subTitle: { fontFamily: Typography.bold, fontSize: 16, color: Colors.ink, marginBottom: 12 },
-  desc: { fontFamily: Typography.regular, fontSize: 15, lineHeight: 24, color: Colors.inkSecondary },
-  row: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 6 },
-  label: { fontFamily: Typography.regular, fontSize: 15, color: Colors.inkSecondary },
-  val: { fontFamily: Typography.semiBold, fontSize: 15, color: Colors.ink },
-  divider: { height: 1, backgroundColor: Colors.surfaceMuted, marginVertical: 12 },
-  totalLabel: { fontFamily: Typography.bold, fontSize: 16, color: Colors.ink },
-  totalVal: { fontFamily: Typography.bold, fontSize: 22 },
-  note: { fontFamily: Typography.regular, fontSize: 13, color: Colors.inkSecondary, marginTop: 10 },
-  keepBtn: {
-    height: Sizes.control,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.blue,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  keepText: { fontFamily: Typography.bold, fontSize: 16, color: '#FFFFFF' },
-  cancelConfirmBtn: {
-    height: Sizes.control,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.redTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelConfirmText: { fontFamily: Typography.bold, fontSize: 16, color: Colors.red },
+  ask: { fontFamily: Typography.semiBold, fontSize: 19, color: Colors.ink },
+  doneHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  doneTitle: { fontFamily: Typography.bold, fontSize: 20, color: Colors.ink },
+  body: { fontFamily: Typography.regular, fontSize: 16, color: Colors.inkSecondary, lineHeight: 24 },
+  refundBox: { alignItems: 'center', paddingVertical: 16, backgroundColor: Colors.greenTint },
+  refundLabel: { fontFamily: Typography.medium, fontSize: 14, color: Colors.greenText },
+  refund: { fontFamily: Typography.bold, fontSize: 32, color: Colors.greenText },
+  days: { fontFamily: Typography.regular, fontSize: 13, color: Colors.greenText },
+  failed: { fontFamily: Typography.medium, fontSize: 14, color: Colors.redText, lineHeight: 21 },
 });

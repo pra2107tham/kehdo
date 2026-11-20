@@ -4,14 +4,22 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
-import { ChevronRight, Search, Ticket } from 'lucide-react-native';
-import { Colors, Radii, Sizes, Typography } from '../src/theme/tokens';
-import { VoiceOrb } from '../src/components/VoiceOrb';
+import { ChevronRight, HelpCircle, Radio, Search, Ticket, TicketCheck } from 'lucide-react-native';
+import { Colors, Radii, Sizes, Typography } from '../../src/theme/tokens';
+import { VoiceOrb } from '../../src/components/VoiceOrb';
 
 const EXAMPLES = [
   '“मुंबई से तिरुपति, कल का टिकट”',
   '“चालुक्य एक्सप्रेस बुक कर दो”',
   '“मेरा टिकट कैंसिल कर दो”',
+];
+
+// The four things people come back for that are not a new booking.
+const UTILITIES = [
+  { href: '/tickets' as const, label: 'मेरे टिकट', Icon: Ticket },
+  { href: '/pnr' as const, label: 'PNR स्थिति', Icon: TicketCheck },
+  { href: '/live' as const, label: 'ट्रेन कहाँ है?', Icon: Radio },
+  { href: '/help' as const, label: 'समझाइए', Icon: HelpCircle },
 ];
 
 export default function HomeScreen() {
@@ -69,20 +77,42 @@ export default function HomeScreen() {
           </Pressable>
         </Animated.View>
 
-        {/* ponytail: S8b My tickets not built; goes straight to the one mock ticket. */}
         <Animated.View entering={FadeInDown.delay(300).duration(380)}>
-          <Pressable onPress={() => router.push('/ticket')} style={styles.ticketsRow}>
-            <Ticket size={20} color={Colors.blue} />
-            <Text style={styles.ticketsText}>मेरे टिकट</Text>
-            <ChevronRight size={20} color={Colors.inkMuted} />
-          </Pressable>
+          <Text style={styles.utilTitle}>त्वरित सुविधाएँ</Text>
+          <View style={styles.utils}>
+            {UTILITIES.map(({ href, label, Icon }) => (
+              <Pressable key={href} onPress={() => router.push(href)} style={styles.util}>
+                <View style={styles.utilIcon}>
+                  <Icon size={20} color={Colors.blue} />
+                </View>
+                <Text style={styles.utilLabel}>{label}</Text>
+                <ChevronRight size={18} color={Colors.inkMuted} />
+              </Pressable>
+            ))}
+          </View>
         </Animated.View>
+
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  utilTitle: {
+    fontFamily: Typography.semiBold, fontSize: 15, color: Colors.inkSecondary,
+    marginTop: 18, marginBottom: 8,
+  },
+  utils: { gap: 8 },
+  util: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: Colors.surface, borderRadius: Radii.card,
+    borderWidth: 1, borderColor: Colors.border, padding: 12,
+  },
+  utilIcon: {
+    width: 40, height: 40, borderRadius: 999, backgroundColor: Colors.blueTint,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  utilLabel: { flex: 1, fontFamily: Typography.semiBold, fontSize: 16, color: Colors.ink },
   container: { flex: 1, backgroundColor: Colors.bg },
   scroll: { padding: 20, paddingBottom: 8 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Speech from 'expo-speech';
 import { CheckCircle2, Share2, Volume2, XCircle } from 'lucide-react-native';
 import { Colors, Radii, Sizes, Typography } from '../src/theme/tokens';
-import { fetchTickets, Ticket } from '../src/voice/api';
+import { fetchTickets, Ticket } from '../src/api';
 
 const HI_MONTHS = ['जनवरी','फ़रवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर'];
 
@@ -16,6 +16,9 @@ function niceDate(iso: string): string {
 
 export default function TicketScreen() {
   const router = useRouter();
+  // Arriving from the ticket list, show that ticket; arriving straight after
+  // a booking, show the one they just bought.
+  const { pnr } = useLocalSearchParams<{ pnr?: string }>();
   // The real ticket, from the same service the agent books through. A booking
   // made by voice has to be the booking this screen shows.
   const [ticket, setTicket] = useState<Ticket | null>(null);
@@ -26,15 +29,16 @@ export default function TicketScreen() {
     fetchTickets()
       .then((ts) => {
         if (!live) return;
+        const asked = pnr ? ts.find((t) => t.pnr === pnr) : undefined;
         const upcoming = ts.filter((t) => t.status !== 'CANCELLED');
-        setTicket(upcoming[0] ?? ts[0] ?? null);
-        setState(upcoming.length || ts.length ? 'ready' : 'empty');
+        setTicket(asked ?? upcoming[0] ?? ts[0] ?? null);
+        setState(ts.length ? 'ready' : 'empty');
       })
       .catch(() => live && setState('error'));
     return () => {
       live = false;
     };
-  }, []);
+  }, [pnr]);
 
   const readTicket = () => {
     if (!ticket) return;
@@ -135,7 +139,7 @@ export default function TicketScreen() {
         </View>
 
         {!cancelled && (
-          <Pressable onPress={() => router.push('/cancel')} style={styles.cancelLink}>
+          <Pressable onPress={() => router.push({ pathname: '/cancel', params: { pnr: ticket.pnr } })} style={styles.cancelLink}>
             <XCircle size={18} color={Colors.red} />
             <Text style={styles.cancelLinkText}>टिकट रद्द करें (Cancel)</Text>
           </Pressable>

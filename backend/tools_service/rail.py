@@ -12,6 +12,7 @@ from .data import (
     _DURATIONS,
     _route,
     _legs,
+    _local_name,
     _minutes,
     _clock,
     _profile,
@@ -86,7 +87,7 @@ def search_trains(from_code: str, to_code: str, date: str) -> dict[str, Any]:
             continue
         i, j = codes.index(a), codes.index(b)
         out.append({
-            "train_no": t["no"], "name": t["name"],
+            "train_no": t["no"], "name": t["name"], "local": _local_name(t["no"]),
             "from_code": a, "to_code": b,
             "dep": route[i][1], "arr": route[j][1],
             "duration": _hm(sum(_legs(t)[i:j])),
@@ -188,7 +189,7 @@ def train_info(train_no: str) -> dict[str, Any]:
     route = _route(t)
     profile = _profile(t["no"])
     return {
-        "train_no": t["no"], "name": t["name"],
+        "train_no": t["no"], "name": t["name"], "local": _local_name(t["no"]),
         "from_code": route[0][0], "to_code": route[-1][0],
         "dep": route[0][1], "arr": route[-1][1],
         "duration": _DURATIONS[t["no"]],
@@ -241,6 +242,7 @@ def live_status(train_no: str) -> dict[str, Any]:
         })
 
     return {
-        "train_no": t["no"], "name": t["name"], "late_minutes": late,
+        "train_no": t["no"], "name": t["name"], "local": _local_name(t["no"]),
+        "late_minutes": late,
         "position": route[here][0], "stations": out,
     }

@@ -102,7 +102,8 @@ def healthz() -> dict[str, Any]:
 
 # The tap screens read through the gateway so the app has one host to reach,
 # and so the screens and the agent can never diverge onto different data.
-_PROXIED = ("tickets", "train", "live", "pnr", "passengers", "stations", "trains")
+_PROXIED = ("tickets", "train", "live", "pnr", "passengers", "stations", "trains",
+            "cancel-preview")
 
 
 @api.get("/api/{name}")
@@ -114,6 +115,38 @@ async def proxy(name: str, request: Request) -> Any:
     url = agent.TOOLS_URL.removesuffix("/mcp") + f"/api/{name}"
     async with httpx.AsyncClient(timeout=10) as client:
         r = await client.get(url, params=dict(request.query_params))
+    r.raise_for_status()
+    return r.json()
+
+
+@api.post("/api/passengers/{action}")
+async def passenger_write(action: str, request: Request) -> Any:
+    """Add or remove a saved traveller. Not money, so no confirm token."""
+    if action not in ("save", "remove"):
+        raise HTTPException(404, action)
+    async with httpx.AsyncClient(timeout=10) as client:
+        r = await client.post(
+            agent.TOOLS_URL.removesuffix("/mcp") + f"/api/passengers/{action}",
+            json=await request.json(),
+        )
+    r.raise_for_status()
+    return r.json()
+
+
+@api.post("/api/cancel")
+async def cancel(request: Request) -> Any:
+    """Cancel a ticket from the tap UI.
+
+    The same guard as the voice path: the token is minted here, because the
+    user tapped, and spent by the tools service. Nothing cancels without it,
+    and the screen says "cancelled" only when this returns CANCELLED.
+    """
+    pnr = (await request.json()).get("pnr", "")
+    async with httpx.AsyncClient(timeout=10) as client:
+        r = await client.post(
+            agent.TOOLS_URL.removesuffix("/mcp") + "/api/cancel",
+            json={"pnr": pnr, "confirm_token": _mint_confirm_token()},
+        )
     r.raise_for_status()
     return r.json()
 

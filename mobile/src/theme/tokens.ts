@@ -1,9 +1,15 @@
 import { Easing } from 'react-native-reanimated';
 
+// Three layers, so a screen reads as depth rather than as a flat wall of
+// cards: the canvas grounds it, a surface lifts the thing you act on, and an
+// inset strip holds the detail inside it (a PNR, a fare line, a route).
 export const Colors = {
-  bg: '#FBFAF7',
-  surface: '#FFFFFF',
-  surfaceMuted: '#F3F2EE',
+  bg: '#EEF2F6', // layer 0 — app canvas
+  surface: '#FFFFFF', // layer 1 — elevated cards
+  inset: '#F6F8FB', // layer 2 — nested strips inside a card
+  border: '#E4E9F1',
+  hairline: '#E3E8EF',
+  surfaceMuted: '#F6F8FB',
 
   // Google Brand Palette
   blue: '#1A73E8',
@@ -19,15 +25,30 @@ export const Colors = {
   greenTint: '#E6F4EA',
 
   // Text
-  ink: '#1F1F1F',
-  inkSecondary: '#5F6368',
-  inkMuted: '#80868B',
+  redText: '#C5221F',
+
+  ink: '#1F242D',
+  inkSecondary: '#525B6B',
+  inkMuted: '#788292',
 };
 
+// Status colours are a meaning, not a decoration: green is a seat you will
+// get, yellow is one you might, red is one you do not have yet.
+export const Tone = {
+  green: { bg: Colors.greenTint, text: Colors.greenText },
+  yellow: { bg: Colors.yellowTint, text: Colors.yellowText },
+  red: { bg: Colors.redTint, text: Colors.redText },
+  blue: { bg: Colors.blueTint, text: Colors.blue },
+} as const;
+
+export type ToneName = keyof typeof Tone;
+
 export const Radii = {
-  card: 28,
+  card: 20,
+  cardLg: 28,
   sheet: 32,
   tile: 20,
+  inset: 14,
   pill: 999,
 };
 

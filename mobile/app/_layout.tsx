@@ -10,6 +10,7 @@ import {
   NotoSansDevanagari_700Bold,
 } from '@expo-google-fonts/noto-sans-devanagari';
 import { Colors } from '../src/theme/tokens';
+import { PrefsProvider } from '../src/prefs';
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -24,12 +25,14 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <Stack
+        <PrefsProvider>
+          <Stack
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: Colors.bg },
           }}
-        />
+          />
+        </PrefsProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
