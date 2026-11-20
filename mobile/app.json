@@ -24,7 +24,8 @@
     "android": {
       "package": "com.kehdo.app",
       "permissions": [
-        "RECORD_AUDIO"
+        "RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
       ]
     },
     "ios": {
@@ -32,6 +33,16 @@
       "supportsTablet": false,
       "infoPlist": {
         "NSMicrophoneUsageDescription": "बोलकर टिकट बुक करने के लिए माइक की ज़रूरत है।"
+      }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "b5a0022a-2c6c-4adf-9ff7-c353fb8e467e"
       }
     }
   }
