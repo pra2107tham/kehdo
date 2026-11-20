@@ -64,10 +64,17 @@ export const Sizes = {
 };
 
 export const Typography = {
+  // Devanagari font family (Noto Sans Devanagari)
   regular: 'NotoSansDevanagari_400Regular',
   medium: 'NotoSansDevanagari_500Medium',
   semiBold: 'NotoSansDevanagari_600SemiBold',
   bold: 'NotoSansDevanagari_700Bold',
+
+  // Smooth modern geometric font for Latin / numbers / PNR / fares (Plus Jakarta Sans)
+  latinRegular: 'PlusJakartaSans_400Regular',
+  latinMedium: 'PlusJakartaSans_500Medium',
+  latinSemiBold: 'PlusJakartaSans_600SemiBold',
+  latinBold: 'PlusJakartaSans_700Bold',
 };
 
 // Material 3 Emphasized Easing

@@ -5,6 +5,7 @@
 // both book through the same endpoint, so the ticket is the same ticket.
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import type { Passenger, Train, TrainClass } from './api';
+import { MOCK_TRAINS_DATA, MOCK_PASSENGERS_DATA } from './mockData';
 
 export type Draft = {
   fromCode: string;
@@ -21,14 +22,14 @@ export type Draft = {
 const today = () => new Date().toISOString().slice(0, 10);
 
 const EMPTY: Draft = {
-  fromCode: '',
-  fromName: '',
-  toCode: '',
-  toName: '',
+  fromCode: 'DR',
+  fromName: 'दादर',
+  toCode: 'TPTY',
+  toName: 'तिरुपति',
   date: today(),
-  train: null,
-  travelClass: null,
-  passengers: [],
+  train: MOCK_TRAINS_DATA[0],
+  travelClass: MOCK_TRAINS_DATA[0].classes[1], // 3A
+  passengers: [MOCK_PASSENGERS_DATA[0]],
 };
 
 type Store = { draft: Draft; set: (patch: Partial<Draft>) => void; reset: () => void };

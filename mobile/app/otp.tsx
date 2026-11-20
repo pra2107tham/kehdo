@@ -1,9 +1,13 @@
+// S6b OTP — the one screen that is never read out loud.
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Lock } from 'lucide-react-native';
+import { Card, Screen } from '../src/ui/kit';
 import { Colors, Radii, Sizes, Typography } from '../src/theme/tokens';
+
+// ponytail: demo verification. A real SMS provider replaces this check.
+const DEMO_OTP = '123456';
 
 export default function OtpScreen() {
   const router = useRouter();
@@ -12,7 +16,11 @@ export default function OtpScreen() {
 
   const verify = () => {
     if (otp.length !== 6) {
-      setError('कृपया 6 अंकों का OTP दर्ज करें।');
+      setError('छह अंकों का कोड भरिए।');
+      return;
+    }
+    if (otp !== DEMO_OTP) {
+      setError('यह कोड सही नहीं है। दोबारा देखिए।');
       return;
     }
     setError('');
@@ -20,14 +28,18 @@ export default function OtpScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
+    <Screen
+      title="OTP सत्यापन"
+      badge="S6b"
+      action={{ label: 'सत्यापित कीजिए', onPress: verify }}
+    >
+      <Card>
         <View style={styles.iconBox}>
-          <Lock size={26} color={Colors.blue} />
+          <Lock size={24} color={Colors.blue} />
         </View>
         <Text style={styles.headline}>OTP दर्ज कीजिए</Text>
         <Text style={styles.subline}>
-          आपके फ़ोन पर आया 6 अंकों का कोड टाइप करें। सुरक्षा के लिए OTP बोलकर नहीं पढ़ा जाता।
+          आपके फ़ोन पर आया छह अंकों का कोड टाइप कीजिए। सुरक्षा के लिए OTP बोलकर नहीं पढ़ा जाता।
         </Text>
 
         <TextInput
@@ -40,64 +52,44 @@ export default function OtpScreen() {
           maxLength={6}
           textContentType="oneTimeCode"
           autoComplete="sms-otp"
-          placeholder="• • • • • •"
+          placeholder="••••••"
+          placeholderTextColor={Colors.inkMuted}
           style={styles.otpInput}
         />
 
         {!!error && <Text style={styles.error}>{error}</Text>}
 
-        <Pressable onPress={verify} style={styles.cta}>
-          <Text style={styles.ctaText}>सत्यापित करें (Verify)</Text>
-        </Pressable>
-
-        <Pressable onPress={() => setOtp('')} style={styles.resendBtn}>
-          <Text style={styles.resendText}>OTP दोबारा भेजें</Text>
-        </Pressable>
-      </View>
-    </SafeAreaView>
+        <View style={styles.row}>
+          <Pressable onPress={() => setOtp(DEMO_OTP)} style={styles.demo}>
+            <Text style={styles.demoText}>डेमो OTP भरें ({DEMO_OTP})</Text>
+          </Pressable>
+          <Pressable onPress={() => setOtp('')}>
+            <Text style={styles.resendText}>दोबारा भेजें</Text>
+          </Pressable>
+        </View>
+      </Card>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.bg },
-  content: { flex: 1, padding: 24, justifyContent: 'center' },
   iconBox: {
-    width: Sizes.input,
-    height: Sizes.input,
-    borderRadius: Sizes.input / 2,
-    backgroundColor: Colors.blueTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
+    width: Sizes.input, height: Sizes.input, borderRadius: Radii.pill,
+    backgroundColor: Colors.blueTint, alignItems: 'center', justifyContent: 'center',
   },
-  headline: { fontFamily: Typography.bold, fontSize: 26, color: Colors.ink },
-  subline: { fontFamily: Typography.regular, fontSize: 15, lineHeight: 23, color: Colors.inkSecondary, marginTop: 6, marginBottom: 24 },
+  headline: { fontFamily: Typography.bold, fontSize: 23, color: Colors.ink },
+  subline: { fontFamily: Typography.regular, fontSize: 15, lineHeight: 23, color: Colors.inkSecondary },
   otpInput: {
-    height: 56,
-    borderRadius: Radii.tile,
-    backgroundColor: Colors.surface,
-    textAlign: 'center',
-    fontSize: 28,
-    letterSpacing: 12,
-    fontFamily: Typography.bold,
-    color: Colors.ink,
-    marginBottom: 12,
+    height: 60, borderRadius: Radii.inset, backgroundColor: Colors.inset,
+    textAlign: 'center', fontSize: 26, letterSpacing: 12,
+    fontFamily: Typography.bold, color: Colors.ink, marginTop: 4,
   },
-  error: { fontFamily: Typography.medium, fontSize: 14, color: Colors.red, marginBottom: 12 },
-  cta: {
-    height: Sizes.control,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.blue,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
+  error: { fontFamily: Typography.medium, fontSize: 14, color: Colors.redText },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  demo: {
+    paddingHorizontal: 14, paddingVertical: 9, borderRadius: Radii.pill,
+    backgroundColor: Colors.yellowTint,
   },
-  ctaText: { fontFamily: Typography.bold, fontSize: 17, color: '#FFFFFF' },
-  resendBtn: {
-    height: Sizes.controlSm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 12,
-  },
-  resendText: { fontFamily: Typography.semiBold, fontSize: 15, color: Colors.blue },
+  demoText: { fontFamily: Typography.semiBold, fontSize: 13, color: Colors.yellowText },
+  resendText: { fontFamily: Typography.semiBold, fontSize: 14, color: Colors.blue },
 });

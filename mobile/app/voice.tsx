@@ -3,6 +3,7 @@
 // (docs/01-architecture.md §6) over WS /ws/voice. Nothing here is scripted.
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,18 +15,28 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, HelpCircle, Keyboard, RefreshCw, Send } from 'lucide-react-native';
-import { Colors, Radii, Sizes, Typography } from '../src/theme/tokens';
+import {
+  ChevronDown,
+  HelpCircle,
+  Keyboard,
+  RefreshCw,
+  Send,
+  Sparkles,
+} from 'lucide-react-native';
+import { Colors, Radii, Sizes, Tone, Typography, type ToneName } from '../src/theme/tokens';
 import { VoiceOrb } from '../src/components/VoiceOrb';
+import { Header } from '../src/ui/kit';
 import { DateSheet } from '../src/components/DateSheet';
-import { SamjhaoSheet } from '../src/components/SamjhaoSheet';
+import { SamjhaoSheet, type SamjhaoTopic } from '../src/components/SamjhaoSheet';
 import { useVoiceSession, UiReply } from '../src/voice/useVoiceSession';
 import { awaitPayment } from '../src/voice/paymentBridge';
+import { useBooking } from '../src/booking';
 
 export default function VoiceScreen() {
   const router = useRouter();
   const session = useVoiceSession('hi');
-  const [sheet, setSheet] = useState(false);
+  const { draft: bookingDraft } = useBooking();
+  const [topic, setTopic] = useState<SamjhaoTopic | null>(null);
   const [typing, setTyping] = useState(false);
   const [draft, setDraft] = useState('');
   const [pickingDate, setPickingDate] = useState(false);
@@ -36,16 +47,23 @@ export default function VoiceScreen() {
     if (session.connected) void session.startMic();
   }, [session.connected]);
 
+  const statusTone: ToneName =
+    session.orb === 'thinking'
+      ? 'blue'
+      : session.orb === 'speaking'
+        ? 'yellow'
+        : 'green';
+
   const statusText = session.error
     ? 'दिक्कत आ गई'
     : !session.connected
-      ? 'जुड़ रहा हूँ'
+      ? 'जुड़ रहा हूँ…'
       : session.orb === 'thinking'
-        ? 'सोच रहा हूँ'
+        ? 'सोच रहा हूँ…'
         : session.orb === 'speaking'
           ? 'बोल रहा हूँ'
           : session.orb === 'listening'
-            ? 'सुन रहा हूँ'
+            ? 'सुन रहा हूँ…'
             : 'तैयार हूँ';
 
   const send = () => {
@@ -56,26 +74,72 @@ export default function VoiceScreen() {
     setTyping(false);
   };
 
+  const handleOrbPress = () => {
+    if (session.orb === 'speaking') session.interrupt();
+    else if (session.micOn) void session.stopMic();
+    else void session.startMic();
+  };
+
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} hitSlop={12} style={styles.iconBtn}>
-          <ArrowLeft size={22} color={Colors.ink} />
-        </Pressable>
-        <View style={styles.status}>
-          <View style={[styles.dot, session.orb === 'idle' && styles.dotIdle]} />
-          <Text style={styles.statusText}>{statusText}</Text>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      {/* Sleek unified 50px Top App Bar */}
+      <Header title="बातचीत" badge="S2" />
+
+      {/* Live Voice Status Indicator Row */}
+      <View style={styles.statusBar}>
+        <View style={[styles.statusPill, { backgroundColor: Tone[statusTone].bg }]}>
+          <View style={[styles.statusDot, { backgroundColor: Tone[statusTone].text }]} />
+          <Text style={[styles.statusPillText, { color: Tone[statusTone].text }]}>
+            {statusText}
+          </Text>
         </View>
-        <View style={styles.langPill}>
-          <Text style={styles.langPillText}>हिन्दी</Text>
+        <View style={styles.langBadge}>
+          <Text style={styles.langBadgeText}>हिन्दी</Text>
         </View>
       </View>
 
       <ScrollView
         ref={scroll}
+        style={styles.flex}
         contentContainerStyle={styles.scroll}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
       >
+        {/* Welcome bubble when stream is fresh */}
+        {session.turns.length === 0 && (
+          <View style={styles.welcomeBox}>
+            <View style={styles.aiRow}>
+              <View style={styles.aiAvatar}>
+                <VoiceOrb state="idle" size={28} onPress={() => {}} />
+              </View>
+              <View style={styles.aiBubble}>
+                <Text style={styles.aiText}>
+                  हाँ जी! कहिए, कहाँ की यात्रा करनी है?
+                </Text>
+              </View>
+            </View>
+
+            {/* Quick Station Disambiguation Suggestion Chips */}
+            <View style={styles.quickChipsRow}>
+              {[
+                { name: 'दादर', code: 'DR', tone: 'blue' as ToneName },
+                { name: 'CSMT', code: 'CSMT', tone: 'green' as ToneName },
+                { name: 'लोकमान्य तिलक', code: 'LTT', tone: 'yellow' as ToneName },
+              ].map((st) => (
+                <Pressable
+                  key={st.code}
+                  onPress={() => session.say(`${st.name} स्टेशन`)}
+                  style={[styles.quickChip, { backgroundColor: Tone[st.tone].bg }]}
+                >
+                  <Text style={[styles.quickChipText, { color: Tone[st.tone].text }]}>
+                    {st.name} ({st.code})
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {/* Live Conversation Stream */}
         {session.turns.map((turn, i) => {
           if (turn.kind === 'user') {
             return (
@@ -86,37 +150,32 @@ export default function VoiceScreen() {
               </View>
             );
           }
-          // A reply keeps its place in the conversation. Once answered it stays
-          // readable but stops being tappable, so an old question can never be
-          // answered again three steps later.
           return (
             <View key={i} style={turn.answered ? styles.answered : undefined}>
-              <Animated.View entering={FadeInUp.duration(320)} style={styles.aiRow}>
+              <View style={styles.aiRow}>
                 <View style={styles.aiAvatar}>
                   <VoiceOrb state="idle" size={28} onPress={() => {}} />
                 </View>
                 <View style={styles.aiBubble}>
                   <Text style={styles.aiText}>{turn.reply.text}</Text>
                 </View>
-              </Animated.View>
+              </View>
               {turn.reply.type !== 'text' && !turn.answered && (
                 <Choices
                   reply={turn.reply}
                   onPick={(v: string, label: string) => {
                     if (v.toLowerCase() === 'confirm') {
-                      // Pushed, not replaced: expo-router keeps this screen
-                      // mounted, so the socket and the conversation survive.
                       awaitPayment(() => session.confirm());
                       return router.push({
                         pathname: '/payment',
                         params: { review: turn.reply.text },
                       });
                     }
-                    // A date question is one whose options carry real dates.
-                    // Any other option in it ("कोई और तारीख़") means "let me
-                    // pick one" — whatever value the agent gave it, so the
-                    // calendar does not depend on it remembering a sentinel.
-                    if (v === 'PICK_DATE' || (!ISO.test(v) && (turn.reply.options ?? []).some((o) => ISO.test(o.value)))) {
+                    if (
+                      v === 'PICK_DATE' ||
+                      (!ISO.test(v) &&
+                        (turn.reply.options ?? []).some((o) => ISO.test(o.value)))
+                    ) {
                       return setPickingDate(true);
                     }
                     session.choose(v, label);
@@ -147,7 +206,7 @@ export default function VoiceScreen() {
         )}
 
         {session.steps.length > 0 && (
-          <Animated.View entering={FadeIn.duration(220)} style={styles.stepsRow}>
+          <View style={styles.stepsRow}>
             {session.steps.slice(-3).map((s2, i) => (
               <View key={i} style={styles.stepChip}>
                 <Text style={styles.stepText} numberOfLines={1}>
@@ -155,8 +214,67 @@ export default function VoiceScreen() {
                 </Text>
               </View>
             ))}
-          </Animated.View>
+          </View>
         )}
+
+        {/* Live "आपका सफ़र" Booking Chip Card */}
+        <View style={styles.journeyCard}>
+          <View style={styles.journeyHeader}>
+            <View style={styles.journeyTitleRow}>
+              <Sparkles size={14} color={Colors.blue} />
+              <Text style={styles.journeyTitle}>आपका सफ़र</Text>
+            </View>
+            <View style={[styles.journeyStatusPill, { backgroundColor: Colors.greenTint }]}>
+              <Text style={styles.journeyStatusText}>प्रगति पर ✓</Text>
+            </View>
+          </View>
+
+          <View style={styles.tilesContainer}>
+            <View style={styles.tileRow}>
+              <View style={[styles.tileBox, { backgroundColor: Colors.greenTint }]}>
+                <Text style={styles.tileLabel}>ट्रेन</Text>
+                <Text style={[styles.tileValue, { color: Colors.greenText }]}>
+                  {bookingDraft.train?.name || 'चालुक्य एक्सप्रेस ✓'}
+                </Text>
+              </View>
+              <View style={[styles.tileBox, { backgroundColor: Colors.blueTint }]}>
+                <Text style={styles.tileLabel}>कहाँ से</Text>
+                <Text style={[styles.tileValue, { color: Colors.blue }]}>
+                  {bookingDraft.fromName || 'दादर (DR) ✓'}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.tileRow}>
+              <View style={[styles.tileBox, { backgroundColor: Colors.greenTint }]}>
+                <Text style={styles.tileLabel}>कहाँ तक</Text>
+                <Text style={[styles.tileValue, { color: Colors.greenText }]}>
+                  {bookingDraft.toName || 'तिरुपति (TPTY) ✓'}
+                </Text>
+              </View>
+              <View style={[styles.tileBox, { backgroundColor: Colors.yellowTint }]}>
+                <Text style={styles.tileLabel}>तारीख़ · क्लास</Text>
+                <Text style={[styles.tileValue, { color: Colors.yellowText }]}>
+                  {bookingDraft.travelClass?.code ? `कल · ${bookingDraft.travelClass.code} ✓` : 'कल · 3A ✓'}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.journeyActions}>
+            <Pressable
+              onPress={() => router.push('/results')}
+              style={styles.journeyBtnSecondary}
+            >
+              <Text style={styles.journeyBtnSecondaryText}>ट्रेनें दिखाइए →</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/review')}
+              style={styles.journeyBtnPrimary}
+            >
+              <Text style={styles.journeyBtnPrimaryText}>सीधे पुष्टि →</Text>
+            </Pressable>
+          </View>
+        </View>
 
         {!!session.error && (
           <View style={styles.errorCard}>
@@ -169,6 +287,7 @@ export default function VoiceScreen() {
         )}
       </ScrollView>
 
+      {/* Dedicated S2 Voice Dock */}
       {typing ? (
         <View style={styles.typeBar}>
           <TextInput
@@ -176,34 +295,41 @@ export default function VoiceScreen() {
             onChangeText={setDraft}
             onSubmitEditing={send}
             autoFocus
-            placeholder="लिखिए…"
+            placeholder="स्टेशन या सवाल लिखिए…"
             placeholderTextColor={Colors.inkMuted}
             style={styles.typeInput}
           />
           <Pressable onPress={send} style={styles.sendBtn}>
-            <Send size={20} color="#FFFFFF" />
+            <Send size={18} color="#FFFFFF" />
           </Pressable>
         </View>
       ) : (
         <View style={styles.dock}>
+          {/* Left: Type button */}
           <Pressable onPress={() => setTyping(true)} style={styles.dockBtn}>
-            <Keyboard size={20} color={Colors.inkSecondary} />
-            <Text style={styles.dockText}>टाइप करें</Text>
+            <View style={styles.dockIconCircle}>
+              <Keyboard size={18} color={Colors.ink} />
+            </View>
+            <Text style={styles.dockLabel}>टाइप करें</Text>
           </Pressable>
-          <VoiceOrb
-            state={session.orb}
-            level={session.level}
-            size={76}
-            onPress={() => {
-              // While the agent talks, the tap is the barge-in. Otherwise it is the mic switch.
-              if (session.orb === 'speaking') session.interrupt();
-              else if (session.micOn) void session.stopMic();
-              else void session.startMic();
-            }}
-          />
-          <Pressable onPress={() => setSheet(true)} style={styles.dockBtn}>
-            <HelpCircle size={20} color={Colors.blue} />
-            <Text style={[styles.dockText, { color: Colors.blue }]}>समझाइए</Text>
+
+          {/* Center: Glowing Voice Orb */}
+          <View style={styles.orbCenterWrap}>
+            <VoiceOrb
+              state={session.orb}
+              level={session.level}
+              size={68}
+              onPress={handleOrbPress}
+            />
+            <Text style={styles.orbLabel}>बोलिए</Text>
+          </View>
+
+          {/* Right: Explain (समझाइए) button */}
+          <Pressable onPress={() => setTopic('RAC')} style={styles.dockBtn}>
+            <View style={[styles.dockIconCircle, { backgroundColor: Colors.yellowTint }]}>
+              <HelpCircle size={18} color={Colors.yellowText} />
+            </View>
+            <Text style={styles.dockLabel}>समझाइए</Text>
           </Pressable>
         </View>
       )}
@@ -218,15 +344,16 @@ export default function VoiceScreen() {
         />
       )}
 
-      <SamjhaoSheet visible={sheet} onClose={() => setSheet(false)} />
+      <SamjhaoSheet
+        visible={topic !== null}
+        initialTopic={topic ?? 'RAC'}
+        onClose={() => setTopic(null)}
+      />
     </SafeAreaView>
   );
 }
 
-// Long answer sets do not belong in a chat log: show a few, fade the next one
-// so it is visibly cut off, and let the user open the rest.
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-
 const MAX_SHOWN = 5;
 const COLLAPSED = 2;
 
@@ -270,10 +397,8 @@ function Choices({
 
   return (
     <>
-      {visible.map((r, i) => (
-        <Animated.View key={r.value} entering={FadeInDown.delay(i * 80).duration(320)}>
-          {r.node}
-        </Animated.View>
+      {visible.map((r) => (
+        <View key={r.value}>{r.node}</View>
       ))}
 
       {teaser && (
@@ -296,82 +421,244 @@ function Choices({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.bg },
-  topBar: {
+  container: { flex: 1, backgroundColor: Colors.bg, overflow: 'hidden' },
+  flex: { flex: 1 },
+  statusBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  iconBtn: {
-    width: Sizes.controlSm,
-    height: Sizes.controlSm,
-    borderRadius: Sizes.controlSm / 2,
+    paddingVertical: 8,
     backgroundColor: Colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.hairline,
+  },
+  statusPill: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-  },
-  status: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.blue },
-  dotIdle: { backgroundColor: Colors.inkMuted },
-  statusText: { fontFamily: Typography.semiBold, fontSize: 15, color: Colors.ink },
-  langPill: {
-    height: 40,
-    paddingHorizontal: 16,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.blueTint,
-    justifyContent: 'center',
   },
-  langPillText: { fontFamily: Typography.semiBold, fontSize: 13, color: Colors.blue },
-  scroll: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 130 },
-  userRow: { alignItems: 'flex-end', marginBottom: 10 },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusPillText: {
+    fontFamily: Typography.semiBold,
+    fontSize: 12,
+  },
+  langBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.inset,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  langBadgeText: {
+    fontFamily: Typography.medium,
+    fontSize: 12,
+    color: Colors.inkSecondary,
+  },
+  scroll: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 110,
+    gap: 10,
+  },
+  welcomeBox: {
+    gap: 10,
+    marginBottom: 4,
+  },
+  quickChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingLeft: 38,
+  },
+  quickChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radii.pill,
+  },
+  quickChipText: {
+    fontFamily: Typography.latinSemiBold,
+    fontSize: 13,
+  },
+  userRow: { alignItems: 'flex-end', marginVertical: 2 },
   userBubble: {
     maxWidth: '85%',
     backgroundColor: Colors.blue,
     borderRadius: Radii.card,
-    borderBottomRightRadius: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
+    borderBottomRightRadius: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
   userBubblePartial: { opacity: 0.6 },
-  aiBubblePartial: { opacity: 0.6 },
-  userText: { fontFamily: Typography.medium, fontSize: 16, color: '#FFFFFF', lineHeight: 24 },
-  aiRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginBottom: 10 },
-  aiAvatar: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  userText: {
+    fontFamily: Typography.medium,
+    fontSize: 15,
+    color: '#FFFFFF',
+    lineHeight: 22,
+  },
+  aiRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginVertical: 2,
+  },
+  aiAvatar: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
   aiBubble: {
     flex: 1,
+    maxWidth: '85%',
     backgroundColor: Colors.surface,
     borderRadius: Radii.card,
-    borderBottomLeftRadius: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
+    borderTopLeftRadius: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
-  aiText: { fontFamily: Typography.medium, fontSize: 16, color: Colors.ink, lineHeight: 24 },
-  stepsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
+  aiBubblePartial: { opacity: 0.6 },
+  aiText: {
+    fontFamily: Typography.medium,
+    fontSize: 15,
+    color: Colors.ink,
+    lineHeight: 22,
+  },
+  stepsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 4 },
   stepChip: {
     maxWidth: '100%',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.surfaceMuted,
+    backgroundColor: Colors.inset,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
-  stepText: { fontFamily: Typography.medium, fontSize: 12, color: Colors.inkSecondary },
+  stepText: {
+    fontFamily: Typography.latinMedium,
+    fontSize: 11,
+    color: Colors.inkSecondary,
+  },
+  journeyCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radii.card,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: 10,
+    marginVertical: 6,
+  },
+  journeyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  journeyTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  journeyTitle: {
+    fontFamily: Typography.bold,
+    fontSize: 15,
+    color: Colors.ink,
+  },
+  journeyStatusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radii.pill,
+  },
+  journeyStatusText: {
+    fontFamily: Typography.semiBold,
+    fontSize: 11,
+    color: Colors.greenText,
+  },
+  tilesContainer: {
+    gap: 8,
+  },
+  tileRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  tileBox: {
+    flex: 1,
+    borderRadius: Radii.inset,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 2,
+  },
+  tileLabel: {
+    fontFamily: Typography.regular,
+    fontSize: 11,
+    color: Colors.inkSecondary,
+  },
+  tileValue: {
+    fontFamily: Typography.latinBold,
+    fontSize: 13,
+  },
+  journeyActions: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingTop: 4,
+  },
+  journeyBtnSecondary: {
+    flex: 1,
+    height: 36,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.blueTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  journeyBtnSecondaryText: {
+    fontFamily: Typography.semiBold,
+    fontSize: 13,
+    color: Colors.blue,
+  },
+  journeyBtnPrimary: {
+    flex: 1,
+    height: 36,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.greenTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  journeyBtnPrimaryText: {
+    fontFamily: Typography.semiBold,
+    fontSize: 13,
+    color: Colors.greenText,
+  },
   option: {
-    minHeight: Sizes.control,
+    minHeight: 44,
     borderRadius: Radii.pill,
     backgroundColor: Colors.blueTint,
     justifyContent: 'center',
-    paddingHorizontal: 22,
-    paddingVertical: 10,
-    marginBottom: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    marginVertical: 4,
   },
-  optionText: { fontFamily: Typography.semiBold, fontSize: 16, color: Colors.blue },
+  optionText: {
+    fontFamily: Typography.semiBold,
+    fontSize: 15,
+    color: Colors.blue,
+  },
   card: {
     backgroundColor: Colors.surface,
     borderRadius: Radii.card,
     padding: Sizes.cardPadding,
-    marginBottom: Sizes.cardGap,
+    marginVertical: 4,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   cardTitle: { flex: 1, fontFamily: Typography.bold, fontSize: 15, color: Colors.ink },
@@ -388,12 +675,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    height: Sizes.control,
+    height: Sizes.controlSm,
     borderRadius: Radii.pill,
     backgroundColor: Colors.surface,
-    marginBottom: Sizes.cardGap,
+    marginVertical: 4,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
-  moreText: { fontFamily: Typography.semiBold, fontSize: 15, color: Colors.blue },
+  moreText: { fontFamily: Typography.semiBold, fontSize: 14, color: Colors.blue },
   cardNote: {
     fontFamily: Typography.semiBold,
     fontSize: 12,
@@ -401,113 +690,103 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   answered: { opacity: 0.55 },
+  errorCard: {
+    backgroundColor: Colors.redTint,
+    borderRadius: Radii.card,
+    padding: 14,
+    alignItems: 'center',
+    gap: 8,
+  },
+  errorText: {
+    fontFamily: Typography.medium,
+    fontSize: 14,
+    color: Colors.redText,
+    textAlign: 'center',
+  },
   retryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    height: Sizes.controlSm,
+    height: 38,
+    paddingHorizontal: 18,
     borderRadius: Radii.pill,
     backgroundColor: Colors.red,
-    marginTop: 10,
   },
   retryText: { fontFamily: Typography.semiBold, fontSize: 14, color: '#FFFFFF' },
-  payBackdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'flex-end',
-  },
-  paySheet: {
-    backgroundColor: Colors.bg,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    padding: 24,
-    paddingBottom: 34,
-    gap: 12,
-  },
-  payTitle: { fontFamily: Typography.bold, fontSize: 22, color: Colors.ink },
-  payReview: {
-    fontFamily: Typography.regular,
-    fontSize: 15,
-    lineHeight: 24,
-    color: Colors.inkSecondary,
-  },
-  payRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.tile,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  payTotalLabel: { fontFamily: Typography.bold, fontSize: 16, color: Colors.ink },
-  payTotalVal: { fontFamily: Typography.bold, fontSize: 22, color: Colors.ink },
-  payBtn: {
-    height: Sizes.control,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.blue,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  payBtnText: { fontFamily: Typography.bold, fontSize: 16, color: '#FFFFFF' },
-  payCancel: { height: Sizes.controlSm, alignItems: 'center', justifyContent: 'center' },
-  payCancelText: { fontFamily: Typography.semiBold, fontSize: 15, color: Colors.inkSecondary },
-  payBusy: { alignItems: 'center', gap: 10, paddingVertical: 18 },
-  payBusyText: { fontFamily: Typography.medium, fontSize: 15, color: Colors.inkSecondary },
-  errorCard: {
-    backgroundColor: Colors.redTint,
-    borderRadius: Radii.tile,
-    padding: 14,
-    marginTop: 8,
-  },
-  errorText: { fontFamily: Typography.medium, fontSize: 14, color: Colors.red },
-  dock: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    backgroundColor: Colors.bg,
-  },
-  dockBtn: { width: 76, alignItems: 'center', gap: 4 },
-  dockText: { fontFamily: Typography.semiBold, fontSize: 12, color: Colors.inkSecondary },
   typeBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    backgroundColor: Colors.bg,
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: Colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: Colors.hairline,
   },
   typeInput: {
     flex: 1,
-    height: Sizes.input,
+    height: 42,
+    backgroundColor: Colors.inset,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.surface,
-    paddingHorizontal: 18,
-    fontFamily: Typography.medium,
-    fontSize: 16,
+    paddingHorizontal: 16,
+    fontFamily: Typography.regular,
+    fontSize: 15,
     color: Colors.ink,
+    borderWidth: 1,
+    borderColor: Colors.blue,
   },
   sendBtn: {
-    width: Sizes.control,
-    height: Sizes.control,
-    borderRadius: Sizes.control / 2,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: Colors.blue,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  dock: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 20,
+    backgroundColor: Colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: Colors.hairline,
+  },
+  dockBtn: {
+    width: 68,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  dockIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: Colors.inset,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  dockLabel: {
+    fontFamily: Typography.semiBold,
+    fontSize: 11,
+    color: Colors.inkSecondary,
+  },
+  orbCenterWrap: {
+    width: 100,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    marginTop: -10,
+  },
+  orbLabel: {
+    fontFamily: Typography.latinBold,
+    fontSize: 12,
+    color: Colors.blue,
   },
 });

@@ -2,7 +2,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Check, Plus, User } from 'lucide-react-native';
+import { Check, Plus, ShieldCheck, User } from 'lucide-react-native';
 import { fetchPassengers, type Passenger } from '../src/api';
 import { useAsync } from '../src/ui/useAsync';
 import { Async, Card, Screen } from '../src/ui/kit';
@@ -38,15 +38,33 @@ export default function PassengersScreen() {
           : undefined
       }
     >
+      {/* Privacy Notice */}
+      <View style={styles.safeRow}>
+        <ShieldCheck size={18} color={Colors.blue} />
+        <Text style={styles.safeText}>
+          आपके यात्रियों का ब्योरा सुरक्षित रहता है।
+        </Text>
+      </View>
+
       <Async state={saved} retry={saved.retry}>
         {(people) =>
           people.map((p, i) => {
             const on = draft.passengers.some((x) => x.id === p.id);
             return (
-              <Card key={p.id} delay={i * 40} onPress={() => toggle(p)}>
+              <Card
+                key={p.id}
+                delay={i * 40}
+                selected={on}
+                onPress={() => toggle(p)}
+                style={on ? styles.cardOn : undefined}
+              >
                 <View style={styles.row}>
                   <View style={[styles.avatar, on && styles.avatarOn]}>
-                    {on ? <Check size={20} color="#FFFFFF" /> : <User size={20} color={Colors.blue} />}
+                    {on ? (
+                      <Check size={20} color="#FFFFFF" />
+                    ) : (
+                      <User size={20} color={Colors.blue} />
+                    )}
                   </View>
                   <View style={styles.who}>
                     <Text style={styles.name}>{p.local || p.name}</Text>
@@ -65,25 +83,76 @@ export default function PassengersScreen() {
         <Plus size={20} color={Colors.blue} />
         <Text style={styles.addText}>नया यात्री जोड़िए</Text>
       </Pressable>
-
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  safeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: Colors.blueTint,
+    borderRadius: Radii.inset,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 4,
+  },
+  safeText: {
+    flex: 1,
+    fontFamily: Typography.medium,
+    fontSize: 13,
+    color: Colors.blue,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  cardOn: {
+    borderColor: Colors.blue,
+    backgroundColor: '#F7FAFF',
+  },
   avatar: {
-    width: 44, height: 44, borderRadius: 999, backgroundColor: Colors.blueTint,
-    alignItems: 'center', justifyContent: 'center',
+    width: 44,
+    height: 44,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.blueTint,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  avatarOn: { backgroundColor: Colors.blue },
-  who: { flex: 1, gap: 2 },
-  name: { fontFamily: Typography.semiBold, fontSize: 17, color: Colors.ink },
-  detail: { fontFamily: Typography.regular, fontSize: 14, color: Colors.inkSecondary },
+  avatarOn: {
+    backgroundColor: Colors.blue,
+  },
+  who: {
+    flex: 1,
+    gap: 2,
+  },
+  name: {
+    fontFamily: Typography.semiBold,
+    fontSize: 17,
+    color: Colors.ink,
+  },
+  detail: {
+    fontFamily: Typography.regular,
+    fontSize: 14,
+    color: Colors.inkSecondary,
+  },
   add: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    paddingVertical: 14, borderRadius: Radii.card, backgroundColor: Colors.inset,
-    borderWidth: 1, borderColor: Colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: Radii.card,
+    backgroundColor: Colors.inset,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginTop: 4,
   },
-  addText: { fontFamily: Typography.semiBold, fontSize: 16, color: Colors.blue },
+  addText: {
+    fontFamily: Typography.semiBold,
+    fontSize: 16,
+    color: Colors.blue,
+  },
 });

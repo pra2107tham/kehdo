@@ -9,6 +9,12 @@ import {
   NotoSansDevanagari_600SemiBold,
   NotoSansDevanagari_700Bold,
 } from '@expo-google-fonts/noto-sans-devanagari';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { Colors } from '../src/theme/tokens';
 import { PrefsProvider } from '../src/prefs';
 import { BookingProvider } from '../src/booking';
@@ -19,6 +25,10 @@ export default function RootLayout() {
     NotoSansDevanagari_500Medium,
     NotoSansDevanagari_600SemiBold,
     NotoSansDevanagari_700Bold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
   });
 
   if (!fontsLoaded) return null;
@@ -29,10 +39,10 @@ export default function RootLayout() {
         <PrefsProvider>
           <BookingProvider>
             <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: Colors.bg },
-          }}
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: Colors.bg },
+              }}
             />
           </BookingProvider>
         </PrefsProvider>

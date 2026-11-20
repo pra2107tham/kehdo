@@ -6,9 +6,11 @@ import { useRouter } from 'expo-router';
 import { ChevronRight, Ticket as TicketIcon } from 'lucide-react-native';
 import { fetchTickets, type Ticket } from '../../src/api';
 import { useAsync } from '../../src/ui/useAsync';
-import { Async, Card, Inset, Pill, Screen } from '../../src/ui/kit';
-import { Colors, Typography, type ToneName } from '../../src/theme/tokens';
-import { niceDate, routeLabel, trainLabel } from '../../src/format';
+import { Async, Card, Pill, Screen } from '../../src/ui/kit';
+import { DottedRouteRail } from '../../src/components/DottedRouteRail';
+import { PerforatedDivider } from '../../src/components/PerforatedDivider';
+import { Colors, Radii, Typography, type ToneName } from '../../src/theme/tokens';
+import { niceDate, trainLabel } from '../../src/format';
 
 const STATUS: Record<string, { label: string; tone: ToneName }> = {
   CONFIRMED: { label: 'कन्फर्म', tone: 'green' },
@@ -27,6 +29,7 @@ export default function TicketsScreen() {
 
   return (
     <Screen title="मेरे टिकट" root>
+      {/* Segmented Tab Bar */}
       <View style={styles.tabs}>
         {(['upcoming', 'past'] as const).map((id) => (
           <Pressable
@@ -35,7 +38,7 @@ export default function TicketsScreen() {
             style={[styles.tab, tab === id && styles.tabOn]}
           >
             <Text style={[styles.tabText, tab === id && styles.tabTextOn]}>
-              {id === 'upcoming' ? 'आगामी' : 'पुरानी'}
+              {id === 'upcoming' ? 'आगामी यात्राएँ' : 'पुरानी यात्राएँ'}
             </Text>
           </Pressable>
         ))}
@@ -60,9 +63,11 @@ export default function TicketsScreen() {
           const shown = all.filter((t) => (tab === 'past' ? isPast(t) : !isPast(t)));
           if (!shown.length) {
             return (
-              <Text style={styles.emptyBody}>
-                {tab === 'past' ? 'पुरानी कोई यात्रा नहीं।' : 'आगे कोई यात्रा नहीं।'}
-              </Text>
+              <View style={styles.empty}>
+                <Text style={styles.emptyBody}>
+                  {tab === 'past' ? 'पुरानी कोई यात्रा नहीं।' : 'आगे कोई यात्रा नहीं।'}
+                </Text>
+              </View>
             );
           }
           return shown.map((t, i) => {
@@ -71,31 +76,46 @@ export default function TicketsScreen() {
               <Card
                 key={t.pnr}
                 delay={i * 50}
+                style={styles.cardPad}
                 onPress={() => router.push({ pathname: '/ticket', params: { pnr: t.pnr } })}
               >
+                {/* Top: Train Label & Status Pill */}
                 <View style={styles.cardTop}>
                   <Text style={styles.train} numberOfLines={1}>
                     {trainLabel(t)}
                   </Text>
                   <Pill text={status.label} tone={status.tone} />
                 </View>
-                <Text style={styles.route}>
-                  {routeLabel(t)} · {niceDate(t.date)}
-                </Text>
-                <Inset>
-                  <View style={styles.pnrRow}>
+
+                {/* Route Visualizer */}
+                <View style={styles.railWrapper}>
+                  <DottedRouteRail
+                    fromName={t.from_local || t.from_code}
+                    fromCode={t.from_code}
+                    toName={t.to_local || t.to_code}
+                    toCode={t.to_code}
+                    duration={niceDate(t.date)}
+                  />
+                </View>
+
+                {/* Perforated Divider */}
+                <PerforatedDivider />
+
+                {/* Bottom Details Row */}
+                <View style={styles.bottomRow}>
+                  <View style={styles.pnrBadge}>
                     <Text style={styles.pnrLabel}>PNR</Text>
-                    <Text style={styles.pnr}>{t.pnr}</Text>
+                    <Text style={styles.pnrValue}>{t.pnr}</Text>
                   </View>
-                  <Text style={styles.coach}>
+                  <Text style={styles.seatInfo}>
                     {t.travel_class}
-                    {t.coach ? ` · कोच ${t.coach}` : ''}
-                    {t.berths?.length ? ` · बर्थ ${t.berths.join(', ')}` : ''}
+                    {t.coach ? ` · ${t.coach}` : ''}
+                    {t.berths?.length ? `/${t.berths[0]}` : ''}
                   </Text>
-                </Inset>
-                <View style={styles.more}>
-                  <Text style={styles.moreText}>पूरा टिकट देखिए</Text>
-                  <ChevronRight size={17} color={Colors.blue} />
+                  <View style={styles.more}>
+                    <Text style={styles.moreText}>देखें</Text>
+                    <ChevronRight size={16} color={Colors.blue} />
+                  </View>
                 </View>
               </Card>
             );
@@ -107,38 +127,125 @@ export default function TicketsScreen() {
 }
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: 'row', gap: 8, marginBottom: 4 },
+  tabs: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+  },
   tab: {
     paddingHorizontal: 18,
     height: 42,
     justifyContent: 'center',
-    borderRadius: 999,
+    borderRadius: Radii.pill,
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  tabOn: { backgroundColor: Colors.blueTint, borderColor: Colors.blueTint },
-  tabText: { fontFamily: Typography.medium, fontSize: 15, color: Colors.inkSecondary },
-  tabTextOn: { fontFamily: Typography.semiBold, color: Colors.blue },
-  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  train: { flex: 1, fontFamily: Typography.semiBold, fontSize: 17, color: Colors.ink },
-  route: { fontFamily: Typography.regular, fontSize: 15, color: Colors.inkSecondary },
-  pnrRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pnrLabel: { fontFamily: Typography.regular, fontSize: 13, color: Colors.inkMuted },
-  // PNR and codes stay in Latin digits: that is how they are printed on the
-  // ticket and read out at the counter.
-  pnr: { fontFamily: Typography.bold, fontSize: 17, color: Colors.ink, letterSpacing: 1 },
-  coach: { fontFamily: Typography.regular, fontSize: 14, color: Colors.inkSecondary },
-  more: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  moreText: { fontFamily: Typography.semiBold, fontSize: 14, color: Colors.blue },
-  empty: { alignItems: 'center', gap: 10, paddingVertical: 40, paddingHorizontal: 24 },
-  emptyIcon: {
-    width: 64, height: 64, borderRadius: 999, backgroundColor: Colors.blueTint,
-    alignItems: 'center', justifyContent: 'center',
+  tabOn: {
+    backgroundColor: Colors.blueTint,
+    borderColor: Colors.blueTint,
   },
-  emptyTitle: { fontFamily: Typography.semiBold, fontSize: 19, color: Colors.ink },
+  tabText: {
+    fontFamily: Typography.medium,
+    fontSize: 15,
+    color: Colors.inkSecondary,
+  },
+  tabTextOn: {
+    fontFamily: Typography.semiBold,
+    color: Colors.blue,
+  },
+  cardPad: {
+    padding: 0,
+    overflow: 'hidden',
+  },
+  cardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 6,
+    gap: 8,
+  },
+  train: {
+    flex: 1,
+    fontFamily: Typography.semiBold,
+    fontSize: 17,
+    color: Colors.ink,
+  },
+  railWrapper: {
+    backgroundColor: Colors.inset,
+    borderRadius: Radii.inset,
+    marginHorizontal: 16,
+    marginVertical: 6,
+    padding: 12,
+  },
+  bottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  pnrBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.blueTint,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radii.pill,
+  },
+  pnrLabel: {
+    fontFamily: Typography.regular,
+    fontSize: 11,
+    color: Colors.blue,
+  },
+  pnrValue: {
+    fontFamily: Typography.latinBold,
+    fontSize: 13,
+    color: Colors.blue,
+    letterSpacing: 0.5,
+  },
+  seatInfo: {
+    fontFamily: Typography.latinMedium,
+    fontSize: 13,
+    color: Colors.inkSecondary,
+  },
+  more: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  moreText: {
+    fontFamily: Typography.semiBold,
+    fontSize: 14,
+    color: Colors.blue,
+  },
+  empty: {
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 40,
+    paddingHorizontal: 24,
+  },
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.blueTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: {
+    fontFamily: Typography.semiBold,
+    fontSize: 19,
+    color: Colors.ink,
+  },
   emptyBody: {
-    fontFamily: Typography.regular, fontSize: 15, color: Colors.inkSecondary,
-    textAlign: 'center', lineHeight: 23,
+    fontFamily: Typography.regular,
+    fontSize: 15,
+    color: Colors.inkSecondary,
+    textAlign: 'center',
+    lineHeight: 23,
   },
 });

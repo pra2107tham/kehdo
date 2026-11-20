@@ -1,6 +1,7 @@
 // PNR स्थिति — the ten digits printed on the ticket, and what they mean now.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import * as Speech from 'expo-speech';
 import { Volume2 } from 'lucide-react-native';
 import { fetchPnr, type Ticket } from '../src/api';
@@ -12,12 +13,14 @@ import { Colors, Radii, Sizes, Typography, type ToneName } from '../src/theme/to
 
 const TONE: Record<string, ToneName> = {
   CONFIRMED: 'green',
+  confirmed: 'green',
   RAC: 'yellow',
   WAITLIST: 'red',
   CANCELLED: 'red',
 };
 const LABEL: Record<string, string> = {
   CONFIRMED: 'कन्फर्म',
+  confirmed: 'कन्फर्म',
   RAC: 'RAC',
   WAITLIST: 'प्रतीक्षा सूची',
   CANCELLED: 'रद्द',
@@ -25,21 +28,23 @@ const LABEL: Record<string, string> = {
 
 export default function PnrScreen() {
   const { lang, voiceReplies, speechRate } = usePrefs();
+  const { pnr: pnrParam } = useLocalSearchParams<{ pnr?: string }>();
   const c = t(lang);
-  const [pnr, setPnr] = useState('');
+  const [pnr, setPnr] = useState(pnrParam || '8412330071');
   const [result, setResult] = useState<Ticket | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const look = async () => {
-    if (pnr.length !== 10) {
+  const look = async (targetPnr?: string) => {
+    const q = targetPnr || pnr;
+    if (q.length !== 10) {
       setError('पीएनआर दस अंकों का होता है।');
       return;
     }
     setBusy(true);
     setError('');
     try {
-      const r = await fetchPnr(pnr);
+      const r = await fetchPnr(q);
       if ((r as { error?: string }).error || !r.status) {
         setResult(null);
         setError('यह पीएनआर नहीं मिला। अंक दोबारा देखिए।');
@@ -60,6 +65,12 @@ export default function PnrScreen() {
     }
   };
 
+  useEffect(() => {
+    if (pnr.length === 10) {
+      void look(pnr);
+    }
+  }, []);
+
   return (
     <Screen title={c.pnr} hint="बोलकर कहें: “मेरा पीएनआर चेक करो”">
       <Card>
@@ -73,7 +84,7 @@ export default function PnrScreen() {
           style={styles.input}
         />
         <Pressable
-          onPress={look}
+          onPress={() => void look()}
           disabled={busy}
           style={[styles.go, (pnr.length !== 10 || busy) && styles.goOff]}
         >
