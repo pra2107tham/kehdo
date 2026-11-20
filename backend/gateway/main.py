@@ -1,0 +1,277 @@
+"""agent-gateway: one WebSocket per user, ADK run_live behind it.
+
+    WS /ws/voice?user=<id>&lang=hi[&session=<id>]
+
+Pass `session` to carry on an earlier conversation: ADK replays that session's
+events into the new live connection, so the agent still knows where the user is
+going. The gateway sends {"type":"session","id":...} on connect — store it and
+pass it back after a dropped socket.
+
+App -> gateway
+  binary frame            raw mic audio, 16-bit PCM, 16 kHz, mono
+  {"type":"text","text":"..."}        typed instead of spoken
+  {"type":"choice","value":"DR"}      the user tapped an option from a ui_reply
+  {"type":"confirm"}                  the user tapped Confirm on the review
+                                      screen; the gateway mints the
+                                      confirm_token here and nowhere else
+
+gateway -> app
+  binary frame                        agent audio, 16-bit PCM, 24 kHz, mono
+  {"type":"transcript","role":"user"|"agent","text":...,"partial":bool}
+  {"type":"step","tool":"search_trains","detail":"DR -> TPTY"}   step chips
+  {"type":"ui_reply","reply":{...}}   the screen (docs/01 §6)
+  {"type":"status","value":"IN_PROGRESS"|"REQUIRES_ACTION"|"IDLE"}
+  {"type":"interrupted"}              barge-in: drop queued audio
+  {"type":"session","id":"..."}          sent once on connect; pass it back as
+                                        ?session= to resume after a drop
+  {"type":"error","message":...}
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import logging
+import os
+from typing import Any
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from google.adk.agents.live_request_queue import LiveRequestQueue
+from google.adk.events import Event
+from google.adk.runners import Runner
+from google.adk.sessions import InMemorySessionService
+from google.genai import types
+
+import httpx
+
+from . import agent, names
+from . import tools as data_tools
+
+load_dotenv()
+# uvicorn configures only its own loggers, so ours needs a handler or every
+# log.info here goes nowhere.
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
+log = logging.getLogger("kehdo.gateway")
+
+# Sessions belong in Postgres (AGENTS.md §3.6). Without a database URL we keep
+# them in memory, which is enough for one process on one laptop.
+_db = os.getenv("KEHDO_DB_URL")
+if _db:
+    # needs google-adk[db]; the Postgres slice installs it
+    from google.adk.sessions import DatabaseSessionService
+
+    session_service = DatabaseSessionService(db_url=_db)
+else:
+    session_service = InMemorySessionService()
+
+runner = Runner(app=agent.build_app(), session_service=session_service)
+api = FastAPI(title="Kehdo agent-gateway")
+
+# Gemini allows one live connection per session. A reconnect that opens a second
+# one is refused with 1008 "session is already connected to an existing client",
+# so a reload or a dropped socket would kill the conversation. One run per
+# session: the new socket evicts the old one and waits for it to let go.
+_runs: dict[str, tuple[asyncio.Task, LiveRequestQueue]] = {}
+
+
+async def _evict(session_id: str) -> None:
+    previous = _runs.pop(session_id, None)
+    if not previous:
+        return
+    task, old_queue = previous
+    old_queue.close()
+    task.cancel()
+    # cancelling `task` cancels the shield too, so this raises CancelledError —
+    # a BaseException, which suppress(Exception) would let through and kill the
+    # new socket mid-setup, leaving two live runs on one session.
+    with contextlib.suppress(asyncio.CancelledError, Exception):
+        await asyncio.wait_for(asyncio.shield(task), timeout=5)
+
+
+@api.get("/healthz")
+def healthz() -> dict[str, Any]:
+    return {
+        "ok": True,
+        "model": agent.MODEL,
+        "sessions": type(session_service).__name__,
+        "skills": os.getenv("KEHDO_SKILL_MODE", "toolset"),
+    }
+
+
+@api.get("/api/tickets")
+async def tickets(user: str = "demo") -> dict[str, Any]:
+    """Proxy to the tools service so the app has one host to talk to."""
+    if not agent.TOOLS_URL:
+        return data_tools.list_tickets(user)
+    url = agent.TOOLS_URL.removesuffix("/mcp") + "/api/tickets"
+    async with httpx.AsyncClient(timeout=5) as client:
+        r = await client.get(url, params={"user": user})
+    r.raise_for_status()
+    return r.json()
+
+
+@api.websocket("/ws/voice")
+async def ws_voice(ws: WebSocket) -> None:
+    await ws.accept()
+    user_id = ws.query_params.get("user") or "demo"
+
+    # A reconnect reuses the session, which is what carries the conversation:
+    # ADK feeds the session's events into the new live connection as `contents`,
+    # so the agent picks up mid-journey instead of asking everything again.
+    session = None
+    if resume := ws.query_params.get("session"):
+        session = await session_service.get_session(
+            app_name=agent.APP_NAME, user_id=user_id, session_id=resume
+        )
+        if session is None:
+            log.warning("session %s not found, starting a new one", resume)
+    session = session or await session_service.create_session(
+        app_name=agent.APP_NAME,
+        user_id=user_id,
+        state={"lang": ws.query_params.get("lang", "hi")},
+    )
+    await _send(ws, {"type": "session", "id": session.id})
+    await _evict(session.id)
+    queue = LiveRequestQueue()
+    pump = asyncio.create_task(_pump(ws, user_id, session.id, queue))
+    _runs[session.id] = (pump, queue)
+    try:
+        while True:
+            msg = await ws.receive()
+            if msg["type"] == "websocket.disconnect":
+                break
+            if (audio := msg.get("bytes")) is not None:
+                queue.send_realtime(types.Blob(data=audio, mime_type=agent.INPUT_MIME))
+            elif msg.get("text"):
+                _from_app(queue, msg["text"])
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if _runs.get(session.id) == (pump, queue):
+            del _runs[session.id]
+        queue.close()
+        pump.cancel()
+
+
+def _mint_confirm_token() -> str:
+    if not agent.TOOLS_URL:
+        return data_tools.issue_confirm_token()
+    url = agent.TOOLS_URL.removesuffix("/mcp") + "/api/confirm-token"
+    r = httpx.post(url, timeout=5)
+    r.raise_for_status()
+    return r.json()["confirm_token"]
+
+
+def _from_app(queue: LiveRequestQueue, raw: str) -> None:
+    """Everything the user does with their hands arrives here as one JSON line."""
+    try:
+        msg = json.loads(raw)
+    except json.JSONDecodeError:
+        log.warning("ignoring non-JSON text frame")
+        return
+
+    kind = msg.get("type")
+    value = str(msg.get("value", ""))
+    if kind == "choice" and value.lower() in ("confirm", "yes"):
+        # The agent often renders the review as a single_choice whose Confirm
+        # option is value "confirm". That tap is the money tap, so treat it as
+        # one — otherwise the agent waits for a token the app never sends.
+        kind = "confirm"
+
+    if kind == "text":
+        text = msg.get("text", "")
+    elif kind == "choice":
+        # The value is a code the agent itself put in the ui_reply options.
+        text = f"User tapped: {value}"
+    elif kind == "confirm":
+        # The one place a confirm_token is born: a real tap in the app
+        # (AGENTS.md §4). The model is never able to call this. The token is
+        # minted by the tools service, because that is the process whose
+        # create_booking will check it.
+        text = (
+            "User tapped Confirm on the review screen. "
+            f"confirm_token={_mint_confirm_token()}"
+        )
+    else:
+        log.warning("unknown client message %r", kind)
+        return
+
+    if text:
+        queue.send_content(types.Content(role="user", parts=[types.Part(text=text)]))
+
+
+async def _pump(ws: WebSocket, user_id: str, session_id: str, queue: LiveRequestQueue) -> None:
+    """Forward the ADK event stream to the app until the socket goes away."""
+    try:
+        async for event in runner.run_live(
+            user_id=user_id,
+            session_id=session_id,
+            live_request_queue=queue,
+            run_config=agent.run_config(),
+        ):
+            await _forward(ws, event)
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:  # the model or the network died; tell the user, do not hang
+        log.exception("run_live failed")
+        await _send(ws, {"type": "error", "message": str(e)})
+
+
+async def _forward(ws: WebSocket, event: Event) -> None:
+    if (t := event.input_transcription) and t.text:
+        await _send(ws, {"type": "transcript", "role": "user", "text": t.text,
+                         "partial": not t.finished})
+    if (t := event.output_transcription) and t.text:
+        await _send(ws, {"type": "transcript", "role": "agent", "text": t.text,
+                         "partial": not t.finished})
+        if t.finished:
+            log.info("SAID  %s", t.text)
+
+    if event.content and event.author != "user":
+        for part in event.content.parts or []:
+            blob = part.inline_data
+            if blob and blob.data and (blob.mime_type or "").startswith("audio/"):
+                await ws.send_bytes(blob.data)
+
+    for call in event.get_function_calls():
+        await _send(ws, {"type": "step", "tool": call.name, "detail": _chip(call)})
+
+    for resp in event.get_function_responses():
+        if resp.name != names.UI_REPLY:
+            continue
+        payload = resp.response or {}
+        payload = payload.get("result", payload) if isinstance(payload, dict) else {}
+        if payload.get("status") == "ok":
+            reply = payload["reply"]
+            log.info("SHOWN %s | %s", reply.get("text"),
+                     [o.get("value") for o in reply.get("options") or []]
+                     or [i.get("value") for i in reply.get("items") or []])
+            await _send(ws, {"type": "ui_reply", "reply": reply})
+        else:
+            # The tool already told the model what was wrong; it will retry.
+            log.warning("ui_reply rejected: %s", payload.get("error"))
+
+    if event.interrupted:
+        await _send(ws, {"type": "interrupted"})
+    if event.interaction_status:
+        # Treat a turn as done on IDLE, not on turn_complete (AGENTS.md §6).
+        await _send(ws, {"type": "status", "value": event.interaction_status.value})
+
+
+def _chip(call: types.FunctionCall) -> str:
+    """Short human line for a step chip: "DR -> TPTY", "Mumbai"."""
+    args = call.args or {}
+    for keys, sep in ((("from_code", "to_code"), " -> "), (("train_no", "travel_class"), " "),
+                      (("query",), ""), (("question_en",), ""), (("name",), ""), (("pnr",), "")):
+        if all(k in args for k in keys):
+            return sep.join(str(args[k]) for k in keys)
+    return ""
+
+
+async def _send(ws: WebSocket, payload: dict[str, Any]) -> None:
+    try:
+        await ws.send_text(json.dumps(payload, ensure_ascii=False))
+    except (WebSocketDisconnect, RuntimeError):
+        pass  # socket closed mid-turn; the pump task is being cancelled anyway

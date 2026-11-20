@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "कह दो",
+    "slug": "kehdo",
+    "scheme": "kehdo",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router",
+      [
+        "react-native-audio-api",
+        {
+          "iosMicrophonePermission": "बोलकर टिकट बुक करने के लिए माइक की ज़रूरत है।",
+          "androidPermissions": [
+            "android.permission.MODIFY_AUDIO_SETTINGS"
+          ]
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "android": {
+      "package": "com.kehdo.app",
+      "permissions": [
+        "RECORD_AUDIO"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.kehdo.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "बोलकर टिकट बुक करने के लिए माइक की ज़रूरत है।"
+      }
+    }
+  }
+}
