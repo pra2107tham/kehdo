@@ -30,6 +30,16 @@ gcloud artifacts repositories describe kehdo --location="${REGION}" >/dev/null 2
     --repository-format=docker --location="${REGION}" \
     --description="Kehdo backend images"
 
+# The browser build ships inside the image, so one host serves the page, the
+# API and the socket — same origin, nothing to configure, one URL to demo.
+# No EXPO_PUBLIC_GATEWAY_URL: with none set the page talks to whatever host
+# served it, which is this gateway wherever it is deployed.
+mkdir -p web
+if [ -d ../mobile ]; then
+  echo "==> exporting the browser app"
+  (cd ../mobile && npx expo export --platform web --output-dir ../backend/web >/dev/null)
+fi
+
 echo "==> building ${IMAGE}"
 gcloud builds submit --tag "${IMAGE}" .
 

@@ -34,10 +34,13 @@ import contextlib
 import json
 import logging
 import os
+from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from google.adk.agents.live_request_queue import LiveRequestQueue
 from google.adk.events import Event
 from google.adk.runners import Runner
@@ -327,3 +330,26 @@ async def _send(ws: WebSocket, payload: dict[str, Any]) -> None:
         await ws.send_text(json.dumps(payload, ensure_ascii=False))
     except (WebSocketDisconnect, RuntimeError):
         pass  # socket closed mid-turn; the pump task is being cancelled anyway
+
+
+# --- the app itself ----------------------------------------------------------
+# The browser build is served by the gateway that answers its calls, so the
+# page, /api/* and /ws/voice are all one origin: no CORS, and one URL to hand
+# to someone watching a demo. Registered last, so every API route above wins.
+#
+# Absent in development, where Metro serves the app instead.
+_WEB = Path(__file__).resolve().parent.parent / "web"
+
+if _WEB.is_dir():
+    api.mount("/_expo", StaticFiles(directory=_WEB / "_expo"), name="expo")
+    api.mount("/assets", StaticFiles(directory=_WEB / "assets"), name="assets")
+
+    @api.get("/{path:path}", include_in_schema=False)
+    async def web_app(path: str) -> FileResponse:
+        """expo-router routes in the browser, so any non-file path is the page.
+
+        Without this, a reload on /tickets is a 404 from a server that has
+        never heard of the route.
+        """
+        f = _WEB / path
+        return FileResponse(f if path and f.is_file() else _WEB / "index.html")

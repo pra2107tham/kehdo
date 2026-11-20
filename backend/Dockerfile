@@ -16,6 +16,10 @@ COPY gateway ./gateway
 COPY tools_service ./tools_service
 COPY data ./data
 
+# The exported browser app, built by deploy.sh. Optional: without it the
+# gateway serves the API alone and Metro serves the app in development.
+COPY web ./web
+
 # Cloud Run hands the port in; both services honour it.
 ENV PORT=8080
 EXPOSE 8080

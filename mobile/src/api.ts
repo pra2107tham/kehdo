@@ -6,21 +6,19 @@ import {
   MOCK_LIVE_STATUS,
   MOCK_STATIONS_DATA,
 } from './mockData';
+import { GATEWAY_HTTP, IS_LOCAL } from './gateway';
 
 // Everything the tap screens read. They go through the gateway, which proxies
 // the tools service, so a screen can never show different data from the one
 // the voice agent is working with.
-const BASE = (process.env.EXPO_PUBLIC_GATEWAY_URL ?? 'ws://localhost:8000').replace(
-  /^ws/,
-  'http'
-);
+const BASE = GATEWAY_HTTP;
 
 // Bundled data is a convenience for working on screens with no gateway
 // running. It must never stand in for a real one: a build pointed at a live
 // gateway that quietly serves bundled tickets looks like a working app and
 // shows the user someone else's journey. Off localhost the error travels, and
 // `Async` renders it with a retry.
-const MOCKS_OK = BASE.includes('localhost') || BASE.includes('127.0.0.1');
+const MOCKS_OK = IS_LOCAL;
 
 const orBundled =
   <T,>(bundled: T) =>

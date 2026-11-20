@@ -13,10 +13,7 @@ import {
   AudioRecorder,
 } from 'react-native-audio-api';
 
-// localhost works on a real phone and on the emulator alike, as long as the
-// gateway port is reverse-tunnelled over USB:  adb reverse tcp:8000 tcp:8000
-// Set EXPO_PUBLIC_GATEWAY_URL to reach a gateway over wifi or in the cloud.
-const GATEWAY = process.env.EXPO_PUBLIC_GATEWAY_URL ?? 'ws://localhost:8000';
+import { GATEWAY_WS as GATEWAY } from '../gateway';
 
 const MIC_RATE = 16000;
 const AGENT_RATE = 24000;
