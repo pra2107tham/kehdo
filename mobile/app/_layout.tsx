@@ -11,6 +11,7 @@ import {
 } from '@expo-google-fonts/noto-sans-devanagari';
 import { Colors } from '../src/theme/tokens';
 import { PrefsProvider } from '../src/prefs';
+import { BookingProvider } from '../src/booking';
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -26,12 +27,14 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <PrefsProvider>
-          <Stack
+          <BookingProvider>
+            <Stack
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: Colors.bg },
           }}
-          />
+            />
+          </BookingProvider>
         </PrefsProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

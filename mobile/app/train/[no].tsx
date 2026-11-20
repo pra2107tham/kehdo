@@ -7,7 +7,7 @@ import { Radio } from 'lucide-react-native';
 import { fetchTrainInfo } from '../../src/api';
 import { useAsync } from '../../src/ui/useAsync';
 import { Async, Card, Inset, Pill, Row, Screen, SectionTitle } from '../../src/ui/kit';
-import { niceDate, trainLabel } from '../../src/format';
+import { niceDuration, trainLabel } from '../../src/format';
 import { usePrefs } from '../../src/prefs';
 import { t } from '../../src/i18n';
 import { Colors, Radii, Typography, type ToneName } from '../../src/theme/tokens';
@@ -31,7 +31,7 @@ export default function TrainInfoScreen() {
   const info = useAsync(() => fetchTrainInfo(String(no)), [no]);
 
   return (
-    <Screen title={c.trainInfo}>
+    <Screen title={c.trainInfo} badge="T4">
       <Async state={info} retry={info.retry}>
         {(d) => (
           <>
@@ -43,7 +43,7 @@ export default function TrainInfoScreen() {
                 {d.route[0]?.local ?? d.from_code} → {d.route[d.route.length - 1]?.local ?? d.to_code}
               </Text>
               <Inset>
-                <Row label={c.duration} value={d.duration} />
+                <Row label={c.duration} value={niceDuration(d.duration)} />
                 <Row label={c.distance} value={`${d.distance_km.toLocaleString('en-IN')} किमी`} />
                 <Row label={c.halts} value={String(d.halts)} />
               </Inset>
@@ -75,7 +75,7 @@ export default function TrainInfoScreen() {
               {d.classes.map((cl) => (
                 <Inset key={cl.code} style={styles.fareRow}>
                   <View style={styles.fareLeft}>
-                    <Text style={styles.className}>{cl.label}</Text>
+                    <Text style={styles.className}>{cl.local || cl.label}</Text>
                     <Text style={styles.classCode}>{cl.code}</Text>
                   </View>
                   <View style={styles.fareRight}>

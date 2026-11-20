@@ -103,6 +103,16 @@ mcp.custom_route("/api/stations", methods=["GET"])(
 )
 
 
+@mcp.custom_route("/api/book", methods=["POST"])
+async def book(request: Request) -> JSONResponse:
+    """Spend the token the gateway minted and book for real."""
+    b = await request.json()
+    return JSONResponse(booking.create_booking(
+        b.get("train_no", ""), b.get("date", ""), b.get("travel_class", ""),
+        b.get("passengers", []), b.get("confirm_token", ""),
+    ))
+
+
 @mcp.custom_route("/api/cancel", methods=["POST"])
 async def cancel(request: Request) -> JSONResponse:
     """Spend the token the gateway minted and cancel for real."""

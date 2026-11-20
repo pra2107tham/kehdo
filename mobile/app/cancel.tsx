@@ -69,7 +69,7 @@ export default function CancelScreen() {
 
   if (done) {
     return (
-      <Screen title="रद्द और रिफंड">
+      <Screen title="रद्द और रिफंड" badge="S10">
         <Card>
           <View style={styles.doneHead}>
             <CheckCircle2 size={26} color={Colors.greenText} />
@@ -85,7 +85,7 @@ export default function CancelScreen() {
   }
 
   return (
-    <Screen title="रद्द और रिफंड">
+    <Screen title="रद्द और रिफंड" badge="S10">
       <Async state={preview} retry={preview.retry}>
         {(p) => (
           <>

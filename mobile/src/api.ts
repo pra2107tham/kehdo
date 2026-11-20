@@ -50,6 +50,7 @@ export type TrainInfo = {
 export type TrainClass = {
   code: string;
   label: string;
+  local?: string;
   fare: number;
   availability: string;
 };

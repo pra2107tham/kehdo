@@ -5,6 +5,7 @@ import { Plus, Trash2, User } from 'lucide-react-native';
 import { fetchPassengers, type Passenger } from '../src/api';
 import { useAsync } from '../src/ui/useAsync';
 import { Async, Button, Card, Inset, Screen } from '../src/ui/kit';
+import { idType } from '../src/format';
 import { usePrefs } from '../src/prefs';
 import { t } from '../src/i18n';
 import { Colors, Radii, Sizes, Typography } from '../src/theme/tokens';
@@ -68,7 +69,7 @@ export default function SavedPassengersScreen() {
     ]);
 
   return (
-    <Screen title={c.passengers}>
+    <Screen title={c.passengers} hint="बोलकर कहें: “मेरी माँ को जोड़ो”">
       <Async state={list} retry={list.retry} empty={<Text style={styles.muted}>अभी कोई यात्री सहेजा नहीं है।</Text>}>
         {(people) =>
           people.map((p, i) => (
@@ -80,7 +81,7 @@ export default function SavedPassengersScreen() {
                 <View style={styles.who}>
                   <Text style={styles.name}>{p.local || p.name}</Text>
                   <Text style={styles.detail}>
-                    {p.age} वर्ष · {GENDERS.find((g) => g.id === p.gender)?.label ?? p.gender} · {p.id_type}
+                    {p.age} वर्ष · {GENDERS.find((g) => g.id === p.gender)?.label ?? p.gender} · {idType(p.id_type)}
                   </Text>
                 </View>
                 <Pressable onPress={() => remove(p)} hitSlop={8} style={styles.del}>

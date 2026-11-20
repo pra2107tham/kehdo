@@ -61,7 +61,7 @@ export default function PnrScreen() {
   };
 
   return (
-    <Screen title={c.pnr}>
+    <Screen title={c.pnr} hint="बोलकर कहें: “मेरा पीएनआर चेक करो”">
       <Card>
         <Text style={styles.label}>पीएनआर नंबर</Text>
         <TextInput

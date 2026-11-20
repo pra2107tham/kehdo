@@ -24,3 +24,22 @@ export const routeLabel = (t: {
   from_local?: string;
   to_local?: string;
 }) => `${t.from_local || t.from_code} → ${t.to_local || t.to_code}`;
+
+/** "23h 35m" is not a thing you say. "23 घंटे 35 मिनट" is. */
+export function niceDuration(d: string): string {
+  const m = /^(\d+)h\s*(\d+)m$/.exec(d.trim());
+  if (!m) return d;
+  const [, h, min] = m;
+  const hours = Number(h) ? `${Number(h)} घंटे` : '';
+  const mins = Number(min) ? `${Number(min)} मिनट` : '';
+  return [hours, mins].filter(Boolean).join(' ') || d;
+}
+
+const ID_TYPES: Record<string, string> = {
+  Aadhaar: 'आधार',
+  'Voter ID': 'वोटर आईडी',
+  PAN: 'पैन',
+  Passport: 'पासपोर्ट',
+  'Driving Licence': 'ड्राइविंग लाइसेंस',
+};
+export const idType = (t: string) => ID_TYPES[t] ?? t;

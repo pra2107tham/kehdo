@@ -1,12 +1,27 @@
-// S1 Home — docs/04-screen-specs.md, copy from docs/05-ui-design.md §2.
+// S1 Home — speak, or fill in three fields. Both roads lead to the same
+// search, and the four things people come back for sit under it.
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
-import { ChevronRight, HelpCircle, Radio, Search, Ticket, TicketCheck } from 'lucide-react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import {
+  ArrowUpDown,
+  ChevronRight,
+  HelpCircle,
+  Navigation,
+  Search,
+  Sparkles,
+  TicketCheck,
+  Users,
+} from 'lucide-react-native';
 import { Colors, Radii, Sizes, Typography } from '../../src/theme/tokens';
 import { VoiceOrb } from '../../src/components/VoiceOrb';
+import { DateSheet } from '../../src/components/DateSheet';
+import { Card, Inset, Pill, Screen } from '../../src/ui/kit';
+import { fetchTickets, findStations } from '../../src/api';
+import { useAsync } from '../../src/ui/useAsync';
+import { useBooking } from '../../src/booking';
+import { niceDate, routeLabel, trainLabel } from '../../src/format';
 
 const EXAMPLES = [
   '“मुंबई से तिरुपति, कल का टिकट”',
@@ -14,166 +29,206 @@ const EXAMPLES = [
   '“मेरा टिकट कैंसिल कर दो”',
 ];
 
-// The four things people come back for that are not a new booking.
 const UTILITIES = [
-  { href: '/tickets' as const, label: 'मेरे टिकट', Icon: Ticket },
-  { href: '/pnr' as const, label: 'PNR स्थिति', Icon: TicketCheck },
-  { href: '/live' as const, label: 'ट्रेन कहाँ है?', Icon: Radio },
-  { href: '/help' as const, label: 'समझाइए', Icon: HelpCircle },
+  { href: '/pnr' as const, label: 'PNR स्थिति', Icon: Search, tint: Colors.blueTint },
+  { href: '/live' as const, label: 'ट्रेन कहाँ?', Icon: Navigation, tint: Colors.yellowTint },
+  { href: '/saved-passengers' as const, label: 'यात्री', Icon: Users, tint: Colors.greenTint },
+  { href: '/help' as const, label: 'समझाइए', Icon: HelpCircle, tint: Colors.redTint },
 ];
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { set } = useBooking();
   const [phrase, setPhrase] = useState(0);
   const [from, setFrom] = useState('मुंबई');
   const [to, setTo] = useState('तिरुपति');
-  const [date, setDate] = useState('21 नवंबर');
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [pickingDate, setPickingDate] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [problem, setProblem] = useState('');
+  const tickets = useAsync(() => fetchTickets(), []);
+  const next = tickets.data?.find((t) => t.status !== 'CANCELLED');
 
-  // Rotating example phrases, 9s cycle (docs/05-ui-design.md §3 motion spec).
   useEffect(() => {
     const id = setInterval(() => setPhrase((i) => (i + 1) % EXAMPLES.length), 9000);
     return () => clearInterval(id);
   }, []);
 
+  // "मुंबई" is a city, not a station. Resolve both ends through the same
+  // matcher the voice agent uses, so typing and speaking land on the same
+  // place — and search the whole cluster, not one terminus of it.
+  const search = async () => {
+    setFinding(true);
+    setProblem('');
+    try {
+      const [a, b] = await Promise.all([findStations(from), findStations(to)]);
+      if (!a.length || !b.length) {
+        setProblem(`${!a.length ? from : to} नाम का स्टेशन नहीं मिला।`);
+        return;
+      }
+      const cluster = (c: typeof a) =>
+        c.filter((x) => x.city === c[0].city).map((x) => x.code).join(',');
+      const label = (c: typeof a) =>
+        c.filter((x) => x.city === c[0].city).length > 1
+          ? c[0].city_local || c[0].city
+          : (c[0].local ?? c[0].name);
+
+      set({
+        fromCode: cluster(a),
+        fromName: label(a),
+        toCode: cluster(b),
+        toName: label(b),
+        date,
+        train: null,
+        travelClass: null,
+      });
+      router.push('/results');
+    } catch {
+      setProblem('अभी ढूँढ नहीं पाए। इंटरनेट देखिए।');
+    } finally {
+      setFinding(false);
+    }
+  };
+
+  const swap = () => {
+    setFrom(to);
+    setTo(from);
+  };
+
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Animated.View entering={FadeInDown.duration(380)} style={styles.topBar}>
-          <Text style={styles.wordmark}>कह दो</Text>
-          <Pressable onPress={() => router.push('/')} style={styles.langPill}>
-            <Text style={styles.langPillText}>हिन्दी</Text>
-          </Pressable>
-        </Animated.View>
+    <Screen title="कह दो" root>
+      <Animated.View entering={FadeInDown.duration(380)}>
+        <Text style={styles.greeting}>नमस्ते</Text>
+        <Text style={styles.headline}>कहाँ जाना है?</Text>
+        <Text style={styles.sub}>माइक दबाइए और बोलिए।</Text>
+      </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(60).duration(380)}>
-          <Text style={styles.greeting}>नमस्ते</Text>
-          <Text style={styles.headline}>कहाँ जाना है?</Text>
-          <Text style={styles.subline}>माइक दबाइए और बोलिए।</Text>
-        </Animated.View>
+      <Card delay={60} style={styles.orbCard}>
+        <VoiceOrb state="idle" size={92} onPress={() => router.push('/voice')} />
+        <View style={styles.phrase}>
+          <Sparkles size={14} color={Colors.yellowText} />
+          <Text style={styles.phraseText}>{EXAMPLES[phrase]}</Text>
+        </View>
+      </Card>
 
-        <Animated.View entering={FadeIn.delay(160).duration(420)} style={styles.orbWrap}>
-          <VoiceOrb state="idle" size={88} onPress={() => router.push('/voice')} />
-          <Animated.View key={phrase} entering={FadeIn.duration(520)} style={styles.examplePill}>
-            <Text style={styles.exampleText}>{EXAMPLES[phrase]}</Text>
-          </Animated.View>
-        </Animated.View>
-
-        <Animated.View entering={FadeInDown.delay(240).duration(380)} style={styles.formCard}>
-          <View style={styles.field}>
+      <Card delay={120}>
+        <View style={styles.pairRow}>
+          <View style={styles.pair}>
             <Text style={styles.fieldLabel}>कहाँ से</Text>
             <TextInput value={from} onChangeText={setFrom} style={styles.fieldInput} />
           </View>
-          <View style={styles.field}>
+          <Pressable onPress={swap} style={styles.swap} hitSlop={8}>
+            <ArrowUpDown size={18} color={Colors.blue} />
+          </Pressable>
+          <View style={styles.pair}>
             <Text style={styles.fieldLabel}>कहाँ तक</Text>
             <TextInput value={to} onChangeText={setTo} style={styles.fieldInput} />
           </View>
-          <View style={styles.field}>
+        </View>
+        <View style={styles.dateRow}>
+          <Pressable onPress={() => setPickingDate(true)} style={styles.dateField}>
             <Text style={styles.fieldLabel}>तारीख़</Text>
-            <TextInput value={date} onChangeText={setDate} style={styles.fieldInput} />
-          </View>
-          <Pressable onPress={() => router.push('/results')} style={styles.searchBtn}>
-            <Search size={18} color="#FFFFFF" />
-            <Text style={styles.searchText}>ढूँढिए</Text>
+            <Text style={styles.dateValue}>{niceDate(date, false)}</Text>
           </Pressable>
-        </Animated.View>
+          <Pressable onPress={search} disabled={finding} style={styles.searchBtn}>
+            <Search size={18} color="#FFFFFF" />
+            <Text style={styles.searchText}>{finding ? 'ढूँढ रहे…' : 'ढूँढिए'}</Text>
+          </Pressable>
+        </View>
+        {!!problem && <Text style={styles.problem}>{problem}</Text>}
+      </Card>
 
-        <Animated.View entering={FadeInDown.delay(300).duration(380)}>
-          <Text style={styles.utilTitle}>त्वरित सुविधाएँ</Text>
-          <View style={styles.utils}>
-            {UTILITIES.map(({ href, label, Icon }) => (
-              <Pressable key={href} onPress={() => router.push(href)} style={styles.util}>
-                <View style={styles.utilIcon}>
-                  <Icon size={20} color={Colors.blue} />
-                </View>
-                <Text style={styles.utilLabel}>{label}</Text>
-                <ChevronRight size={18} color={Colors.inkMuted} />
-              </Pressable>
-            ))}
-          </View>
-        </Animated.View>
+      <Text style={styles.sectionTitle}>त्वरित सुविधाएँ</Text>
+      <View style={styles.tiles}>
+        {UTILITIES.map(({ href, label, Icon, tint }) => (
+          <Pressable key={href} onPress={() => router.push(href)} style={styles.tile}>
+            <View style={[styles.tileIcon, { backgroundColor: tint }]}>
+              <Icon size={20} color={Colors.ink} />
+            </View>
+            <Text style={styles.tileLabel}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
 
-      </ScrollView>
-    </SafeAreaView>
+      {next && (
+        <>
+          <Text style={styles.sectionTitle}>आगामी यात्रा</Text>
+          <Card
+            delay={60}
+            onPress={() => router.push({ pathname: '/ticket', params: { pnr: next.pnr } })}
+          >
+            <View style={styles.tripTop}>
+              <Text style={styles.tripTrain} numberOfLines={1}>
+                {trainLabel(next)}
+              </Text>
+              <Pill text="कन्फर्म" tone="green" />
+            </View>
+            <Inset style={styles.tripRow}>
+              <Text style={styles.tripRoute} numberOfLines={1}>
+                {routeLabel(next)} · {niceDate(next.date, false)}
+              </Text>
+              <ChevronRight size={18} color={Colors.inkMuted} />
+            </Inset>
+          </Card>
+        </>
+      )}
+
+      {pickingDate && (
+        <DateSheet
+          onCancel={() => setPickingDate(false)}
+          onPick={(iso) => {
+            setDate(iso);
+            setPickingDate(false);
+          }}
+        />
+      )}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  utilTitle: {
-    fontFamily: Typography.semiBold, fontSize: 15, color: Colors.inkSecondary,
-    marginTop: 18, marginBottom: 8,
+  greeting: { fontFamily: Typography.regular, fontSize: 15, color: Colors.inkSecondary },
+  headline: { fontFamily: Typography.bold, fontSize: 28, color: Colors.ink },
+  sub: { fontFamily: Typography.regular, fontSize: 15, color: Colors.inkSecondary },
+  orbCard: { alignItems: 'center', paddingVertical: 20, gap: 14 },
+  phrase: {
+    flexDirection: 'row', alignItems: 'center', gap: 7,
+    backgroundColor: Colors.yellowTint, borderRadius: Radii.pill,
+    paddingHorizontal: 14, paddingVertical: 8,
   },
-  utils: { gap: 8 },
-  util: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: Colors.surface, borderRadius: Radii.card,
-    borderWidth: 1, borderColor: Colors.border, padding: 12,
+  phraseText: { fontFamily: Typography.medium, fontSize: 14, color: Colors.yellowText },
+  pairRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pair: { flex: 1, backgroundColor: Colors.inset, borderRadius: Radii.inset, padding: 10 },
+  swap: {
+    width: 38, height: 38, borderRadius: Radii.pill, backgroundColor: Colors.surface,
+    borderWidth: 1, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center',
   },
-  utilIcon: {
-    width: 40, height: 40, borderRadius: 999, backgroundColor: Colors.blueTint,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  utilLabel: { flex: 1, fontFamily: Typography.semiBold, fontSize: 16, color: Colors.ink },
-  container: { flex: 1, backgroundColor: Colors.bg },
-  scroll: { padding: 20, paddingBottom: 8 },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  wordmark: { fontFamily: Typography.bold, fontSize: 22, color: Colors.blue },
-  langPill: {
-    height: 40,
-    paddingHorizontal: 18,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.blueTint,
-    justifyContent: 'center',
-  },
-  langPillText: { fontFamily: Typography.semiBold, fontSize: 14, color: Colors.blue },
-  greeting: { fontFamily: Typography.medium, fontSize: 16, color: Colors.inkSecondary, marginTop: 10 },
-  headline: { fontFamily: Typography.bold, fontSize: 26, color: Colors.ink, marginTop: 2 },
-  subline: { fontFamily: Typography.regular, fontSize: 15, color: Colors.inkSecondary, marginTop: 2 },
-  orbWrap: { alignItems: 'center', marginTop: 6, marginBottom: 10 },
-  examplePill: {
-    marginTop: 2,
-    paddingHorizontal: 18,
-    paddingVertical: 7,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.surface,
-  },
-  exampleText: { fontFamily: Typography.medium, fontSize: 14, color: Colors.inkSecondary },
-  formCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.card,
-    padding: Sizes.cardPadding,
-    gap: 8,
-  },
-  field: { gap: 3 },
-  fieldLabel: { fontFamily: Typography.semiBold, fontSize: 13, color: Colors.inkSecondary },
+  fieldLabel: { fontFamily: Typography.regular, fontSize: 12, color: Colors.inkMuted },
   fieldInput: {
-    height: Sizes.input,
-    borderRadius: Radii.tile,
-    backgroundColor: Colors.surfaceMuted,
-    paddingHorizontal: 16,
-    fontFamily: Typography.medium,
-    fontSize: 16,
-    color: Colors.ink,
+    fontFamily: Typography.semiBold, fontSize: 17, color: Colors.ink, padding: 0, minHeight: 26,
   },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dateField: { flex: 1, backgroundColor: Colors.inset, borderRadius: Radii.inset, padding: 10 },
+  dateValue: { fontFamily: Typography.semiBold, fontSize: 17, color: Colors.ink },
   searchBtn: {
-    height: Sizes.control,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.blue,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 2,
+    flexDirection: 'row', alignItems: 'center', gap: 8, height: Sizes.control,
+    paddingHorizontal: 20, borderRadius: Radii.pill, backgroundColor: Colors.blue,
   },
-  searchText: { fontFamily: Typography.bold, fontSize: 16, color: '#FFFFFF' },
-  ticketsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    height: Sizes.control,
-    borderRadius: Radii.card,
-    backgroundColor: Colors.surface,
-    paddingHorizontal: 20,
-    marginTop: Sizes.cardGap,
+  searchText: { fontFamily: Typography.semiBold, fontSize: 16, color: '#FFFFFF' },
+  problem: { fontFamily: Typography.medium, fontSize: 14, color: Colors.redText },
+  sectionTitle: {
+    fontFamily: Typography.semiBold, fontSize: 15, color: Colors.inkSecondary, marginTop: 8,
   },
-  ticketsText: { flex: 1, fontFamily: Typography.semiBold, fontSize: 16, color: Colors.ink },
+  tiles: { flexDirection: 'row', gap: 8 },
+  tile: {
+    flex: 1, alignItems: 'center', gap: 8, paddingVertical: 14,
+    backgroundColor: Colors.surface, borderRadius: Radii.card,
+    borderWidth: 1, borderColor: Colors.border,
+  },
+  tileIcon: { width: 42, height: 42, borderRadius: Radii.pill, alignItems: 'center', justifyContent: 'center' },
+  tileLabel: { fontFamily: Typography.semiBold, fontSize: 13, color: Colors.ink, textAlign: 'center' },
+  tripTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  tripTrain: { flex: 1, fontFamily: Typography.semiBold, fontSize: 17, color: Colors.ink },
+  tripRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  tripRoute: { flex: 1, fontFamily: Typography.regular, fontSize: 15, color: Colors.inkSecondary },
 });

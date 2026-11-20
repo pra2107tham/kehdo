@@ -133,6 +133,19 @@ async def passenger_write(action: str, request: Request) -> Any:
     return r.json()
 
 
+@api.post("/api/book")
+async def book(request: Request) -> Any:
+    """Book from the tap UI. Same guard as the voice path: the token is minted
+    here because the user tapped, and spent by the tools service."""
+    async with httpx.AsyncClient(timeout=15) as client:
+        r = await client.post(
+            agent.TOOLS_URL.removesuffix("/mcp") + "/api/book",
+            json={**(await request.json()), "confirm_token": _mint_confirm_token()},
+        )
+    r.raise_for_status()
+    return r.json()
+
+
 @api.post("/api/cancel")
 async def cancel(request: Request) -> Any:
     """Cancel a ticket from the tap UI.

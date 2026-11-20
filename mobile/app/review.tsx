@@ -1,149 +1,88 @@
-import React, { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+// S6 Check and confirm — the last screen before money. Every figure here
+// came from a tool; nothing on this screen is computed from a rule document.
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import * as Speech from 'expo-speech';
-import { Volume2, Edit3, CheckCircle2 } from 'lucide-react-native';
-import { Colors, Radii, Sizes, Typography } from '../src/theme/tokens';
-
-const SUMMARY_SPEECH =
-  'चालुक्य एक्सप्रेस, 21 नवंबर, 3A एसी क्लास, दादर से तिरुपति। यात्री सुनीता शर्मा, 55 वर्ष। कन्फर्म सीट उपलब्ध है। कुल किराया दो हजार दो सौ पैंतालीस रुपये। आगे बढ़ने के लिए हाँ बोलें या बटन दबाएँ।';
+import { ShieldCheck } from 'lucide-react-native';
+import { Button, Card, Inset, Row, Screen } from '../src/ui/kit';
+import { useBooking, total } from '../src/booking';
+import { niceDate, rupees, trainLabel } from '../src/format';
+import { Colors, Typography } from '../src/theme/tokens';
 
 export default function ReviewScreen() {
   const router = useRouter();
+  const { draft } = useBooking();
+  const { train, travelClass } = draft;
 
-  const readAloud = () => {
-    Speech.stop();
-    Speech.speak(SUMMARY_SPEECH, { language: 'hi-IN', rate: 0.92 });
-  };
-
-  useEffect(() => {
-    readAloud();
-    return () => {
-      Speech.stop();
-    };
-  }, []);
+  if (!train || !travelClass || !draft.passengers.length) {
+    return (
+      <Screen title="जाँच व पुष्टि" badge="S6">
+        <Card>
+          <Text style={styles.body}>पहले ट्रेन, क्लास और यात्री चुनिए।</Text>
+          <Button label="शुरू से" onPress={() => router.replace('/home')} />
+        </Card>
+      </Screen>
+    );
+  }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.headline}>एक बार जाँच लीजिए</Text>
-        <Pressable onPress={readAloud} style={styles.listenPill}>
-          <Volume2 size={18} color={Colors.blue} />
-          <Text style={styles.listenText}>दोबारा सुनिए</Text>
-        </Pressable>
+    <Screen
+      title="जाँच व पुष्टि"
+      badge="S6"
+      action={{
+        label: `हाँ, बुक कीजिए · ${rupees(total(draft))}`,
+        tone: 'go',
+        onPress: () => router.push('/otp'),
+        secondary: { label: 'बदलिए', onPress: () => router.back() },
+      }}
+    >
+      <Card>
+        <Text style={styles.name}>{trainLabel(train)}</Text>
+        <Inset>
+          <Row label="कहाँ से" value={`${draft.fromName || train.from_code} · ${train.dep}`} />
+          <Row label="कहाँ तक" value={`${draft.toName || train.to_code} · ${train.arr}`} />
+          <Row label="तारीख़" value={niceDate(draft.date)} />
+          <Row label="क्लास" value={travelClass.local || travelClass.label} />
+        </Inset>
+      </Card>
 
-        <View style={styles.summaryCard}>
-          <Text style={styles.trainName}>11021 · चालुक्य एक्सप्रेस</Text>
-          <Text style={styles.route}>दादर (DR) → तिरुपति (TPTY)</Text>
-          <Text style={styles.meta}>शनिवार, 21 नवंबर · दोपहर 3:35 → अगले दिन दोपहर 3:10</Text>
+      <Card>
+        <Text style={styles.section}>यात्री</Text>
+        {draft.passengers.map((p) => (
+          <Row key={p.id} label={p.local || p.name} value={`${p.age} वर्ष`} />
+        ))}
+      </Card>
 
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>कन्फर्म सीट उपलब्ध है · 3A (AC)</Text>
-          </View>
-
-          <View style={styles.divider} />
-          <Text style={styles.sectionLabel}>यात्री</Text>
-          <Text style={styles.passenger}>सुनीता शर्मा · 55 वर्ष · महिला (नीचे की बर्थ)</Text>
-
-          <View style={styles.divider} />
-          <View style={styles.fareRow}>
-            <Text style={styles.fareLabel}>कुल किराया</Text>
-            <Text style={styles.fareValue}>₹2,245</Text>
-          </View>
+      <Card>
+        <Inset>
+          <Row
+            label={`किराया · ${draft.passengers.length} यात्री`}
+            value={rupees(travelClass.fare * draft.passengers.length)}
+          />
+        </Inset>
+        <View style={styles.totalRow}>
+          <Text style={styles.totalLabel}>कुल</Text>
+          <Text style={styles.total}>{rupees(total(draft))}</Text>
         </View>
-      </ScrollView>
+      </Card>
 
-      <View style={styles.actions}>
-        <Pressable onPress={() => router.back()} style={styles.secondaryBtn}>
-          <Edit3 size={18} color={Colors.ink} />
-          <Text style={styles.secondaryText}>बदलिए</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => {
-            Speech.stop();
-            router.push('/otp');
-          }}
-          style={styles.primaryBtn}
-        >
-          <CheckCircle2 size={20} color="#FFFFFF" />
-          <Text style={styles.primaryText}>हाँ, बुक कीजिए</Text>
-        </Pressable>
+      <View style={styles.safe}>
+        <ShieldCheck size={18} color={Colors.greenText} />
+        <Text style={styles.safeText}>
+          पैसा तभी कटेगा जब आप नीचे पुष्टि करेंगी।
+        </Text>
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.bg },
-  scroll: { padding: 20, paddingBottom: 96 },
-  headline: { fontFamily: Typography.bold, fontSize: 26, color: Colors.ink },
-  listenPill: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: Colors.blueTint,
-    paddingHorizontal: 16,
-    height: Sizes.controlSm,
-    borderRadius: Radii.pill,
-    marginTop: 10,
-    marginBottom: 14,
-  },
-  listenText: { fontFamily: Typography.semiBold, fontSize: 14, color: Colors.blue },
-  summaryCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.card,
-    padding: Sizes.cardPadding,
-  },
-  trainName: { fontFamily: Typography.bold, fontSize: 19, color: Colors.ink },
-  route: { fontFamily: Typography.semiBold, fontSize: 16, color: Colors.blue, marginTop: 4 },
-  meta: { fontFamily: Typography.regular, fontSize: 14, color: Colors.inkSecondary, marginTop: 4 },
-  badge: {
-    alignSelf: 'flex-start',
-    backgroundColor: Colors.greenTint,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: Radii.pill,
-    marginTop: 14,
-  },
-  badgeText: { fontFamily: Typography.semiBold, fontSize: 13, color: Colors.greenText },
-  divider: { height: 1, backgroundColor: Colors.surfaceMuted, marginVertical: 12 },
-  sectionLabel: { fontFamily: Typography.semiBold, fontSize: 13, color: Colors.inkSecondary },
-  passenger: { fontFamily: Typography.medium, fontSize: 15, color: Colors.ink, marginTop: 4 },
-  fareRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  fareLabel: { fontFamily: Typography.semiBold, fontSize: 16, color: Colors.inkSecondary },
-  fareValue: { fontFamily: Typography.bold, fontSize: 24, color: Colors.ink },
-  actions: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    gap: 12,
-    padding: 20,
-    backgroundColor: Colors.bg,
-  },
-  secondaryBtn: {
-    flex: 0.42,
-    height: Sizes.control,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.surfaceMuted,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  secondaryText: { fontFamily: Typography.semiBold, fontSize: 15, color: Colors.ink },
-  primaryBtn: {
-    flex: 0.58,
-    height: Sizes.control,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.green,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  primaryText: { fontFamily: Typography.bold, fontSize: 16, color: '#FFFFFF' },
+  name: { fontFamily: Typography.semiBold, fontSize: 18, color: Colors.ink },
+  section: { fontFamily: Typography.semiBold, fontSize: 15, color: Colors.inkSecondary },
+  totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  totalLabel: { fontFamily: Typography.semiBold, fontSize: 17, color: Colors.ink },
+  total: { fontFamily: Typography.bold, fontSize: 24, color: Colors.ink },
+  safe: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
+  safeText: { flex: 1, fontFamily: Typography.regular, fontSize: 14, color: Colors.greenText, lineHeight: 21 },
+  body: { fontFamily: Typography.regular, fontSize: 16, color: Colors.inkSecondary },
 });

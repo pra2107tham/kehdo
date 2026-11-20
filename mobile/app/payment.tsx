@@ -9,30 +9,77 @@ import * as Haptics from 'expo-haptics';
 import { ArrowLeft, ShieldCheck } from 'lucide-react-native';
 import { Colors, Radii, Sizes, Typography } from '../src/theme/tokens';
 import { paymentCancelled, paymentSucceeded } from '../src/voice/paymentBridge';
+import { useBooking, total } from '../src/booking';
+import { rupees } from '../src/format';
+
+const BASE = (process.env.EXPO_PUBLIC_GATEWAY_URL ?? 'ws://localhost:8000').replace(/^ws/, 'http');
 
 export default function PaymentScreen() {
   const router = useRouter();
   const { review } = useLocalSearchParams<{ review?: string }>();
   const [status, setStatus] = useState<'idle' | 'processing'>('idle');
+  const [failed, setFailed] = useState('');
+  const { draft, reset } = useBooking();
 
-  // The agent wrote the review line; the amount inside it is the one the
-  // booking tool quoted, so read it from there rather than inventing a total.
-  const amount = review?.match(/₹\s?[\d,]+/)?.[0] ?? null;
+  // Two ways in. From the conversation, the agent already has the booking and
+  // the review line it wrote; the amount inside it is the one the booking tool
+  // quoted. From the tap flow, this screen books it itself.
+  const byVoice = !!review;
+  const amount = byVoice
+    ? (review?.match(/₹\s?[\d,]+/)?.[0] ?? null)
+    : draft.travelClass
+      ? rupees(total(draft))
+      : null;
 
-  const pay = () => {
+  const pay = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setStatus('processing');
-    // ponytail: demo payment. A real PSP call replaces this timer — and only
-    // then does the gateway mint the confirm_token, which is the money guard.
-    setTimeout(() => {
+    setFailed('');
+
+    // ponytail: demo payment. A real PSP call replaces this pause — and only
+    // after it succeeds does the gateway mint the confirm_token.
+    await new Promise((r) => setTimeout(r, 1200));
+
+    if (byVoice) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       paymentSucceeded();
       router.back();
-    }, 1500);
+      return;
+    }
+
+    try {
+      const r = await fetch(`${BASE}/api/book`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          train_no: draft.train?.train_no,
+          date: draft.date,
+          travel_class: draft.travelClass?.code,
+          passengers: draft.passengers.map((p) => ({
+            name: p.name,
+            age: p.age,
+            gender: p.gender,
+          })),
+        }),
+      }).then((x) => x.json());
+
+      // Booked only when the service says so and hands back a PNR.
+      if (!r.pnr) {
+        setFailed(r.error ?? 'बुकिंग पूरी नहीं हो पाई। पैसा नहीं कटा है।');
+        setStatus('idle');
+        return;
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      reset();
+      router.replace({ pathname: '/ticket', params: { pnr: r.pnr } });
+    } catch {
+      setFailed('बुकिंग नहीं हो पाई। पैसा नहीं कटा है। फिर कोशिश कीजिए।');
+      setStatus('idle');
+    }
   };
 
   const cancel = () => {
-    paymentCancelled();
+    if (byVoice) paymentCancelled();
     router.back();
   };
 
@@ -60,6 +107,12 @@ export default function PaymentScreen() {
           </View>
         )}
 
+        {!!failed && (
+          <View style={styles.failedBox}>
+            <Text style={styles.failedText}>{failed}</Text>
+          </View>
+        )}
+
         <View style={styles.safeRow}>
           <ShieldCheck size={18} color={Colors.greenText} />
           <Text style={styles.safeText}>
@@ -82,7 +135,9 @@ export default function PaymentScreen() {
               </Text>
             </Pressable>
             <Pressable onPress={cancel} style={styles.cancelBtn}>
-              <Text style={styles.cancelText}>अभी नहीं, बातचीत पर वापस जाइए</Text>
+              <Text style={styles.cancelText}>
+                {byVoice ? 'अभी नहीं, बातचीत पर वापस जाइए' : 'अभी नहीं'}
+              </Text>
             </Pressable>
           </>
         )}
@@ -134,6 +189,12 @@ const styles = StyleSheet.create({
   },
   totalLabel: { fontFamily: Typography.bold, fontSize: 16, color: Colors.ink },
   totalVal: { fontFamily: Typography.bold, fontSize: 26, color: Colors.blue },
+  failedBox: {
+    backgroundColor: Colors.redTint,
+    borderRadius: Radii.tile,
+    padding: 14,
+  },
+  failedText: { fontFamily: Typography.medium, fontSize: 15, color: Colors.redText, lineHeight: 22 },
   safeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
   safeText: { flex: 1, fontFamily: Typography.medium, fontSize: 13, color: Colors.inkSecondary },
   footer: { paddingHorizontal: 20, paddingBottom: 16, gap: 10 },

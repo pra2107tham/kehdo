@@ -1,199 +1,102 @@
-// S4 Class and fare detail — docs/04-screen-specs.md.
-import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { ArrowLeft, Check, HelpCircle } from 'lucide-react-native';
-import { Colors, Radii, Sizes, Typography } from '../src/theme/tokens';
-import { SamjhaoSheet, SamjhaoTopic } from '../src/components/SamjhaoSheet';
-import { MOCK_TRAINS } from '../src/data/trains';
+// S4 Class and fare — the real classes on the train the user picked, with
+// the words the tool used for availability, never a number we invented.
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Button, Card, Inset, Pill, Screen } from '../src/ui/kit';
+import { useBooking } from '../src/booking';
+import { availText, toneFor } from './results';
+import { niceDate, rupees, trainLabel } from '../src/format';
+import { SamjhaoSheet, type SamjhaoTopic } from '../src/components/SamjhaoSheet';
+import { Colors, Radii, Typography } from '../src/theme/tokens';
+
+/** The word on the chip is the thing people get stuck on, so it explains itself. */
+const topicFor = (a: string): SamjhaoTopic =>
+  a.includes('RAC') ? 'RAC' : a.startsWith('waiting list') ? 'WL' : 'CLASS';
 
 export default function ClassDetailScreen() {
   const router = useRouter();
-  const { trainNo } = useLocalSearchParams<{ trainNo?: string }>();
-  // Params keep the tapped train honest between S3 and S4. A shared booking store
-  // replaces this once the agent owns the draft server-side.
-  const train = MOCK_TRAINS.find((t) => t.no === trainNo) ?? MOCK_TRAINS[0];
+  const { draft, set } = useBooking();
+  const [topic, setTopic] = React.useState<SamjhaoTopic | null>(null);
+  const train = draft.train;
 
-  const [selected, setSelected] = useState(train.classes[0].code);
-  const [topic, setTopic] = useState<SamjhaoTopic | null>(null);
-
-  const chosen = train.classes.find((c) => c.code === selected) ?? train.classes[0];
+  if (!train) {
+    return (
+      <Screen title="क्लास व किराया" badge="S4">
+        <Card>
+          <Text style={styles.empty}>पहले ट्रेन चुनिए।</Text>
+          <Button label="ट्रेनें देखिए" onPress={() => router.replace('/results')} />
+        </Card>
+      </Screen>
+    );
+  }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} hitSlop={12} style={styles.iconBtn}>
-          <ArrowLeft size={22} color={Colors.ink} />
-        </Pressable>
-        <Text style={styles.topTitle}>क्लास चुनिए</Text>
-      </View>
+    <Screen
+      title="क्लास व किराया"
+      badge="S4"
+      action={
+        draft.travelClass
+          ? {
+              label: 'आगे बढ़िए →',
+              note: `${draft.travelClass.code} · ${rupees(draft.travelClass.fare)}`,
+              onPress: () => router.push('/passengers'),
+            }
+          : undefined
+      }
+    >
+      <Card>
+        <Text style={styles.name}>{trainLabel(train)}</Text>
+        <Text style={styles.sub}>
+          {train.from_code} {train.dep} → {train.to_code} {train.arr} · {niceDate(draft.date, false)}
+        </Text>
+      </Card>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Animated.View entering={FadeInDown.duration(340)} style={styles.summaryCard}>
-          <Text style={styles.trainName}>
-            {train.no} · {train.name}
-          </Text>
-          <Text style={styles.route}>
-            {train.fromName} ({train.fromCode}) → {train.toName} ({train.toCode})
-          </Text>
-          <Text style={styles.meta}>
-            शनिवार, 21 नवंबर · {train.dep} → {train.arr} · {train.duration}
-          </Text>
-        </Animated.View>
+      {train.classes.map((cl, i) => {
+        const chosen = draft.travelClass?.code === cl.code;
+        return (
+          <Card key={cl.code} delay={i * 50} onPress={() => set({ travelClass: cl })}>
+            <View style={[styles.row, chosen && styles.chosen]}>
+              <View style={styles.left}>
+                <Text style={styles.cls}>{cl.local || cl.label}</Text>
+                <Text style={styles.code}>{cl.code}</Text>
+              </View>
+              <View style={styles.right}>
+                <Text style={styles.fare}>{rupees(cl.fare)}</Text>
+                <Pill text={availText(cl.availability)} tone={toneFor(cl.availability)} />
+              </View>
+            </View>
+            <Inset>
+              <Text style={styles.explain} onPress={() => setTopic(topicFor(cl.availability))}>
+                इसका मतलब क्या है? समझाइए
+              </Text>
+            </Inset>
+          </Card>
+        );
+      })}
 
-        {train.classes.map((c, i) => {
-          const active = c.code === selected;
-          const tone =
-            c.availability.kind === 'confirmed'
-              ? { bg: Colors.greenTint, fg: Colors.greenText }
-              : c.availability.kind === 'rac'
-                ? { bg: Colors.yellowTint, fg: Colors.yellowText }
-                : { bg: Colors.redTint, fg: Colors.red };
-          return (
-            <Animated.View key={c.code} entering={FadeInDown.delay(60 + i * 60).duration(340)}>
-              <Pressable
-                onPress={() => setSelected(c.code)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                style={[styles.classCard, active && styles.classCardActive]}
-              >
-                <View style={styles.classHead}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.classLabel}>{c.label}</Text>
-                    <Text style={styles.fare}>₹{c.fare.toLocaleString('en-IN')}</Text>
-                  </View>
-                  <View style={[styles.radio, active && styles.radioActive]}>
-                    {active && <Check size={16} color="#FFFFFF" strokeWidth={3} />}
-                  </View>
-                </View>
-
-                <Pressable
-                  onPress={() => setTopic(c.availability.topic)}
-                  style={[styles.availRow, { backgroundColor: tone.bg }]}
-                >
-                  <Text style={[styles.availText, { color: tone.fg }]}>{c.availability.text}</Text>
-                  <HelpCircle size={16} color={tone.fg} />
-                </Pressable>
-              </Pressable>
-            </Animated.View>
-          );
-        })}
-
-        <Pressable onPress={() => setTopic('CLASS')} style={styles.explainBtn}>
-          <HelpCircle size={18} color={Colors.blue} />
-          <Text style={styles.explainText}>समझाइए — ये क्लास क्या होती हैं?</Text>
-        </Pressable>
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.footerLabel}>{chosen.code} · कुल</Text>
-          <Text style={styles.footerFare}>₹{chosen.fare.toLocaleString('en-IN')}</Text>
-        </View>
-        <Pressable onPress={() => router.push('/passengers')} style={styles.cta}>
-          <Text style={styles.ctaText}>आगे बढ़िए →</Text>
-        </Pressable>
-      </View>
-
-      {topic && (
-        <SamjhaoSheet key={topic} visible initialTopic={topic} onClose={() => setTopic(null)} />
-      )}
-    </SafeAreaView>
+      <SamjhaoSheet
+        visible={topic !== null}
+        initialTopic={topic ?? 'CLASS'}
+        onClose={() => setTopic(null)}
+      />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.bg },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+  name: { fontFamily: Typography.semiBold, fontSize: 18, color: Colors.ink },
+  sub: { fontFamily: Typography.regular, fontSize: 14, color: Colors.inkSecondary },
+  row: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    borderRadius: Radii.inset, padding: 4,
   },
-  iconBtn: {
-    width: Sizes.controlSm,
-    height: Sizes.controlSm,
-    borderRadius: Sizes.controlSm / 2,
-    backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topTitle: { fontFamily: Typography.bold, fontSize: 19, color: Colors.ink },
-  scroll: { padding: 16, paddingBottom: 96 },
-  summaryCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.card,
-    padding: Sizes.cardPadding,
-    marginBottom: Sizes.cardGap,
-  },
-  trainName: { fontFamily: Typography.bold, fontSize: 18, color: Colors.ink },
-  route: { fontFamily: Typography.semiBold, fontSize: 15, color: Colors.blue, marginTop: 4 },
-  meta: { fontFamily: Typography.regular, fontSize: 13, color: Colors.inkSecondary, marginTop: 4 },
-  classCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.card,
-    padding: Sizes.cardPadding,
-    marginBottom: Sizes.cardGap,
-  },
-  classCardActive: { backgroundColor: Colors.blueTint },
-  classHead: { flexDirection: 'row', alignItems: 'center' },
-  classLabel: { fontFamily: Typography.semiBold, fontSize: 16, color: Colors.ink },
-  fare: { fontFamily: Typography.bold, fontSize: 22, color: Colors.ink, marginTop: 4 },
-  radio: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: Colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioActive: { backgroundColor: Colors.blue },
-  availRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    borderRadius: Radii.tile,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginTop: 10,
-  },
-  availText: { flex: 1, fontFamily: Typography.semiBold, fontSize: 12, lineHeight: 17 },
-  explainBtn: {
-    height: Sizes.control,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 4,
-  },
-  explainText: { fontFamily: Typography.semiBold, fontSize: 14, color: Colors.blue },
-  footer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    backgroundColor: Colors.bg,
-  },
-  footerLabel: { fontFamily: Typography.regular, fontSize: 13, color: Colors.inkSecondary },
-  footerFare: { fontFamily: Typography.bold, fontSize: 22, color: Colors.ink },
-  cta: {
-    height: Sizes.control,
-    paddingHorizontal: 28,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.blue,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaText: { fontFamily: Typography.bold, fontSize: 17, color: '#FFFFFF' },
+  chosen: { backgroundColor: Colors.blueTint },
+  left: { gap: 2 },
+  right: { alignItems: 'flex-end', gap: 6 },
+  cls: { fontFamily: Typography.semiBold, fontSize: 17, color: Colors.ink },
+  code: { fontFamily: Typography.regular, fontSize: 13, color: Colors.inkMuted },
+  fare: { fontFamily: Typography.bold, fontSize: 19, color: Colors.ink },
+  explain: { fontFamily: Typography.semiBold, fontSize: 14, color: Colors.blue },
+  empty: { fontFamily: Typography.regular, fontSize: 16, color: Colors.inkSecondary },
 });

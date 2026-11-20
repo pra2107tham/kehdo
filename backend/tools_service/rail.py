@@ -13,6 +13,7 @@ from .data import (
     _route,
     _legs,
     _local_name,
+    _CLASS_LOCAL,
     _minutes,
     _clock,
     _profile,
@@ -60,6 +61,11 @@ def _hm(minutes: int) -> str:
     return f"{minutes // 60:02d}h {minutes % 60:02d}m"
 
 
+def _classes(t: dict[str, Any]) -> list[dict[str, Any]]:
+    """Fare classes with a Devanagari label beside the English one."""
+    return [{**c, "local": _CLASS_LOCAL.get(c["code"], c["label"])} for c in t["classes"]]
+
+
 def search_trains(from_code: str, to_code: str, date: str) -> dict[str, Any]:
     """Trains leaving one station for another on one date.
 
@@ -76,22 +82,32 @@ def search_trains(from_code: str, to_code: str, date: str) -> dict[str, Any]:
       classes:[{code, label, fare, availability}]}]}. The same train can come
       back from several origins in one city — merge on train_no.
     """
-    a, b = from_code.upper(), to_code.upper()
+    # Mumbai is not a station. When the caller has a whole city, it passes
+    # every code in it and gets one merged list back, instead of showing the
+    # four trains from one terminus and hiding the rest.
+    origins = {c.strip().upper() for c in from_code.split(",") if c.strip()}
+    dests = {c.strip().upper() for c in to_code.split(",") if c.strip()}
     out = []
     for t in _TRAINS:
         # Match any pair along the route, in travel order, so a train is found
         # between two of its intermediate stops and not only to its terminus.
         route = _route(t)
         codes = [code for code, _ in route]
-        if a not in codes or b not in codes or codes.index(a) >= codes.index(b):
+        here = [k for k, c in enumerate(codes) if c in origins]
+        there = [k for k, c in enumerate(codes) if c in dests]
+        if not here or not there or min(here) >= max(there):
             continue
-        i, j = codes.index(a), codes.index(b)
+        # The earliest origin this train calls at, and the last matching
+        # destination after it: the longest journey the user actually asked for.
+        i = min(here)
+        j = max(k for k in there if k > i)
+        a, b = codes[i], codes[j]
         out.append({
             "train_no": t["no"], "name": t["name"], "local": _local_name(t["no"]),
             "from_code": a, "to_code": b,
             "dep": route[i][1], "arr": route[j][1],
             "duration": _hm(sum(_legs(t)[i:j])),
-            "date": date, "classes": t["classes"],
+            "date": date, "classes": _classes(t),
         })
     return {"trains": sorted(out, key=lambda r: r["dep"])}
 
@@ -196,7 +212,7 @@ def train_info(train_no: str) -> dict[str, Any]:
         "distance_km": profile["km"], "halts": len(route),
         "runs_on": [bool(d) for d in profile["days"]],
         "route": [{"code": code, "time": time, **_names(code)} for code, time in route],
-        "classes": t["classes"],
+        "classes": _classes(t),
     }
 
 
