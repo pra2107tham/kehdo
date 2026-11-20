@@ -267,6 +267,35 @@ _DURATIONS |= {t["no"]: _DURATIONS[str(int(t["no"]) + (1 if int(t["no"]) % 2 els
                for t in _TRAINS if t["no"] not in _DURATIONS}
 
 
+# What the tap screens show beyond a search result: which days the train runs
+# (Monday first), how far it goes, and how many halts. Placeholders like the
+# rest of this table. A return service inherits its partner's figures.
+_PROFILE = {
+    "11021": {"days": [0, 1, 1, 0, 0, 1, 0], "km": 1284},
+    "17221": {"days": [1, 0, 0, 1, 0, 0, 1], "km": 1262},
+    "12163": {"days": [1, 1, 1, 1, 1, 1, 1], "km": 1284},
+    "11042": {"days": [0, 0, 1, 0, 0, 0, 1], "km": 1301},
+    "12951": {"days": [1, 1, 1, 1, 1, 1, 1], "km": 1384},
+    "12137": {"days": [1, 1, 1, 1, 1, 1, 1], "km": 1534},
+    "11007": {"days": [1, 1, 1, 1, 1, 1, 1], "km": 192},
+    "12124": {"days": [1, 1, 1, 1, 1, 1, 0], "km": 192},
+    "12290": {"days": [0, 1, 0, 1, 0, 1, 0], "km": 837},
+    "12618": {"days": [1, 1, 1, 1, 1, 1, 1], "km": 1984},
+    "12559": {"days": [1, 1, 1, 1, 1, 1, 1], "km": 764},
+    "12802": {"days": [1, 1, 1, 1, 1, 1, 1], "km": 795},
+    "12627": {"days": [1, 1, 1, 1, 1, 1, 1], "km": 2444},
+    "12701": {"days": [1, 1, 1, 1, 1, 1, 1], "km": 708},
+    "12009": {"days": [1, 1, 1, 1, 1, 1, 0], "km": 493},
+    "12955": {"days": [1, 1, 1, 1, 1, 1, 1], "km": 1158},
+}
+
+
+def _profile(train_no: str) -> dict[str, Any]:
+    """Run days and distance, falling back to the paired service's."""
+    pair = str(int(train_no) + (1 if int(train_no) % 2 else -1))
+    return _PROFILE.get(train_no) or _PROFILE.get(pair) or {"days": [1] * 7, "km": 0}
+
+
 def _station(code: str) -> Optional[dict[str, Any]]:
     return next((s for s in _STATIONS if s["code"] == code.upper()), None)
 

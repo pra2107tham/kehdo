@@ -108,6 +108,12 @@ for _s in STATIONS:
         _BY_KEY[phonetics.key(_a)].append(_s)
 
 
+def by_code(code: str) -> dict[str, Any] | None:
+    """One station by its code, or None."""
+    s = _BY_CODE.get(code.upper())
+    return _out(s) if s else None
+
+
 def _out(s: dict[str, Any]) -> dict[str, Any]:
     return {
         "code": s["code"],

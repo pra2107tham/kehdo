@@ -16,7 +16,7 @@ from mcp.server.mcpserver import MCPServer
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from . import booking, knowledge, rail
+from . import booking, knowledge, passengers, rail
 
 mcp = MCPServer(
     name="kehdo-tools",
@@ -30,12 +30,17 @@ for fn in (
     rail.search_trains,
     rail.check_availability,
     rail.get_fare,
+    rail.train_info,
+    rail.live_status,
     booking.create_booking,
     booking.cancel_preview,
     booking.cancel_booking,
     booking.list_tickets,
     booking.ticket_status,
     knowledge.ask_knowledge,
+    passengers.list_passengers,
+    passengers.save_passenger,
+    passengers.remove_passenger,
 ):
     mcp.add_tool(fn)
 
@@ -70,6 +75,38 @@ async def healthz(request: Request) -> JSONResponse:
             "trains": len(rail._TRAINS),
         }
     )
+
+
+# The tap screens read the same data the agent does, over plain REST — a train
+# the user taps must be the train the agent would have found.
+def _json(fn):
+    async def route(request: Request) -> JSONResponse:
+        return JSONResponse(fn(request))
+    route.__name__ = fn.__name__
+    return route
+
+
+mcp.custom_route("/api/train", methods=["GET"])(
+    _json(lambda r: rail.train_info(r.query_params.get("train_no", "")))
+)
+mcp.custom_route("/api/live", methods=["GET"])(
+    _json(lambda r: rail.live_status(r.query_params.get("train_no", "")))
+)
+mcp.custom_route("/api/pnr", methods=["GET"])(
+    _json(lambda r: booking.ticket_status(r.query_params.get("pnr", "")))
+)
+mcp.custom_route("/api/passengers", methods=["GET"])(
+    _json(lambda r: passengers.list_passengers(r.query_params.get("user", "me")))
+)
+mcp.custom_route("/api/stations", methods=["GET"])(
+    _json(lambda r: rail.find_stations(r.query_params.get("q", "")))
+)
+mcp.custom_route("/api/trains", methods=["GET"])(
+    _json(lambda r: rail.search_trains(
+        r.query_params.get("from", ""), r.query_params.get("to", ""),
+        r.query_params.get("date", ""),
+    ))
+)
 
 
 def main() -> None:

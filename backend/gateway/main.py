@@ -37,7 +37,7 @@ import os
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from google.adk.agents.live_request_queue import LiveRequestQueue
 from google.adk.events import Event
 from google.adk.runners import Runner
@@ -100,14 +100,20 @@ def healthz() -> dict[str, Any]:
     }
 
 
-@api.get("/api/tickets")
-async def tickets(user: str = "demo") -> dict[str, Any]:
-    """Proxy to the tools service so the app has one host to talk to."""
-    if not agent.TOOLS_URL:
-        return data_tools.list_tickets(user)
-    url = agent.TOOLS_URL.removesuffix("/mcp") + "/api/tickets"
-    async with httpx.AsyncClient(timeout=5) as client:
-        r = await client.get(url, params={"user": user})
+# The tap screens read through the gateway so the app has one host to reach,
+# and so the screens and the agent can never diverge onto different data.
+_PROXIED = ("tickets", "train", "live", "pnr", "passengers", "stations", "trains")
+
+
+@api.get("/api/{name}")
+async def proxy(name: str, request: Request) -> Any:
+    if name not in _PROXIED:
+        raise HTTPException(404, f"no such endpoint: {name}")
+    if not agent.TOOLS_URL:  # in-process fallback covers tickets only
+        return data_tools.list_tickets(request.query_params.get("user", "me"))
+    url = agent.TOOLS_URL.removesuffix("/mcp") + f"/api/{name}"
+    async with httpx.AsyncClient(timeout=10) as client:
+        r = await client.get(url, params=dict(request.query_params))
     r.raise_for_status()
     return r.json()
 

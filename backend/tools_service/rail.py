@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Optional
 
 from . import stations
@@ -11,11 +12,26 @@ from .data import (
     _DURATIONS,
     _route,
     _legs,
+    _minutes,
+    _clock,
+    _profile,
+    _train,
     _STATIONS,
     _TRAINS,
     _station,
     _train,
 )
+
+def _names(code: str) -> dict[str, Any]:
+    """A station's English and Devanagari names, for anything the user reads."""
+    s = stations.by_code(code)
+    return {"name": s["name"], "local": s["local"]} if s else {"name": code, "local": None}
+
+
+def _now_minutes() -> int:
+    now = datetime.now()
+    return now.hour * 60 + now.minute
+
 
 def find_stations(query: str) -> dict[str, Any]:
     """Find the stations a place name could mean, in any language.
@@ -149,3 +165,82 @@ def selfcheck() -> None:
 
 if __name__ == "__main__":
     selfcheck()
+
+
+def train_info(train_no: str) -> dict[str, Any]:
+    """Everything about one train that is not tied to a journey.
+
+    Use it when the user asks about a train itself — which days it runs, how
+    long it is, where it stops — rather than for a ticket on a date.
+
+    Args:
+      train_no: e.g. "11021".
+
+    Returns:
+      {"train_no", "name", "from_code", "to_code", "dep", "arr", "duration",
+      "distance_km", "halts", "runs_on": [bool x7, Monday first],
+      "route": [{"code", "name", "local", "time"}], "classes": [...]}.
+      "runs_on" is seven booleans; say the day names, never the list.
+    """
+    t = _train(train_no)
+    if not t:
+        return {"error": f"no train {train_no}"}
+    route = _route(t)
+    profile = _profile(t["no"])
+    return {
+        "train_no": t["no"], "name": t["name"],
+        "from_code": route[0][0], "to_code": route[-1][0],
+        "dep": route[0][1], "arr": route[-1][1],
+        "duration": _DURATIONS[t["no"]],
+        "distance_km": profile["km"], "halts": len(route),
+        "runs_on": [bool(d) for d in profile["days"]],
+        "route": [{"code": code, "time": time, **_names(code)} for code, time in route],
+        "classes": t["classes"],
+    }
+
+
+def live_status(train_no: str) -> dict[str, Any]:
+    """Where a train is right now, and how late.
+
+    Returns:
+      {"train_no", "name", "late_minutes": int, "position": str,
+      "stations": [{"code", "name", "local", "scheduled", "expected",
+      "state": "passed"|"current"|"upcoming"}]}. "late_minutes" is 0 when the
+      train is on time. Tell the user the delay in words, not a percentage.
+    """
+    t = _train(train_no)
+    if not t:
+        return {"error": f"no train {train_no}"}
+    route, legs = _route(t), _legs(t)
+
+    # No feed behind this yet, so the delay is derived from the train number
+    # rather than invented fresh each call: the same train reads the same all
+    # day, which is what someone refreshing the screen expects.
+    # ponytail: swap for the NTES feed when there is one.
+    late = (int(train_no) * 7) % 40
+    start = _minutes(route[0][1])
+    now = (_now_minutes() - start) % (24 * 60)
+
+    # Minutes from the origin to each station, so "where is it now" is one
+    # comparison. The current station is the last one the train has reached;
+    # deciding that inside the loop cannot work, since it depends on the rest.
+    elapsed, running = [0], 0
+    for leg in legs:
+        running += leg
+        elapsed.append(running)
+    reached = [i for i, e in enumerate(elapsed) if e <= now]
+    here = reached[-1] if reached else 0
+
+    out = []
+    for i, (code, clock) in enumerate(route):
+        out.append({
+            "code": code, "scheduled": clock,
+            "expected": _clock(_minutes(clock) + late) if late else clock,
+            "state": "passed" if i < here else "current" if i == here else "upcoming",
+            **_names(code),
+        })
+
+    return {
+        "train_no": t["no"], "name": t["name"], "late_minutes": late,
+        "position": route[here][0], "stations": out,
+    }
