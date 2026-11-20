@@ -4,9 +4,15 @@ version = "0.1.0"
 description = "Kehdo agent-gateway (ADK) and tools services"
 requires-python = ">=3.12"
 dependencies = [
-    "google-adk>=2.15.0",
+    # [mcp] pulls the toolset the gateway reaches the tools service with
+    "google-adk[mcp]>=2.15.0",
     "fastapi>=0.115",
     "uvicorn[standard]>=0.34",
     "pydantic>=2.9",
     "python-dotenv>=1.0",
+    "httpx>=0.28",
+    "mcp>=2.3",
+    # station matching: phonetic key + fuzzy over all 8,990 stations
+    "rapidfuzz>=3.14",
+    "indic-transliteration>=2.3",
 ]

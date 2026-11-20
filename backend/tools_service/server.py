@@ -146,10 +146,14 @@ mcp.custom_route("/api/trains", methods=["GET"])(
 
 
 def main() -> None:
+    # Locally this stays on the loopback, because nothing outside the laptop
+    # has any business calling it. A container hands us PORT and expects us on
+    # every interface, so the platform can reach us.
+    in_container = "PORT" in os.environ
     mcp.run(
         transport="streamable-http",
-        host=os.getenv("KEHDO_TOOLS_HOST", "127.0.0.1"),
-        port=int(os.getenv("KEHDO_TOOLS_PORT", "9100")),
+        host=os.getenv("KEHDO_TOOLS_HOST", "0.0.0.0" if in_container else "127.0.0.1"),
+        port=int(os.getenv("PORT") or os.getenv("KEHDO_TOOLS_PORT", "9100")),
     )
 
 
