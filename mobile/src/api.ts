@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import {
   MOCK_TRAINS_DATA,
   MOCK_TICKETS_DATA,
@@ -18,7 +19,7 @@ const BASE = GATEWAY_HTTP;
 // gateway that quietly serves bundled tickets looks like a working app and
 // shows the user someone else's journey. Off localhost the error travels, and
 // `Async` renders it with a retry.
-const MOCKS_OK = IS_LOCAL;
+const MOCKS_OK = IS_LOCAL || Platform.OS === 'web'; // web build is the offline demo
 
 const orBundled =
   <T,>(bundled: T) =>

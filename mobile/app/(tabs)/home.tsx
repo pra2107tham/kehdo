@@ -31,7 +31,7 @@ const EXAMPLES = [
 ];
 
 const UTILITIES = [
-  { href: '/pnr' as const, label: 'PNR स्थिति', Icon: Search, tint: Colors.blueTint },
+  { href: '/pnr' as const, label: 'PNR स्थिति', Icon: Search, tint: Colors.primaryTint },
   { href: '/live' as const, label: 'ट्रेन कहाँ?', Icon: Navigation, tint: Colors.yellowTint },
   { href: '/saved-passengers' as const, label: 'यात्री', Icon: Users, tint: Colors.greenTint },
   { href: '/help' as const, label: 'समझाइए', Icon: HelpCircle, tint: Colors.redTint },
@@ -100,7 +100,7 @@ export default function HomeScreen() {
       {/* Hero Greeting & Gradient Banner */}
       <HeroWrap {...(Platform.OS !== 'web' ? { entering: FadeInDown.duration(380) } : {})}>
         <LinearGradient
-          colors={['#E8F0FE', '#F6F8FB']}
+          colors={['#E3EEE6', '#F6F3EC']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroCard}
@@ -129,7 +129,7 @@ export default function HomeScreen() {
             <TextInput value={from} onChangeText={setFrom} style={styles.fieldInput} />
           </View>
           <Pressable onPress={swap} style={styles.swap} hitSlop={8}>
-            <ArrowUpDown size={18} color={Colors.blue} />
+            <ArrowUpDown size={18} color={Colors.primary} />
           </Pressable>
           <View style={styles.pair}>
             <Text style={styles.fieldLabel}>कहाँ तक</Text>
@@ -190,7 +190,7 @@ export default function HomeScreen() {
               <Text style={styles.tripPnr}>PNR {next.pnr}</Text>
               <View style={styles.tripAction}>
                 <Text style={styles.tripActionText}>टिकट देखें</Text>
-                <ChevronRight size={16} color={Colors.blue} />
+                <ChevronRight size={16} color={Colors.primary} />
               </View>
             </View>
           </Card>
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 4,
     borderWidth: 1,
-    borderColor: '#D2E3FC',
+    borderColor: '#CFE3D6',
   },
   greetingHeader: {
     gap: 2,
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
   greeting: {
     fontFamily: Typography.medium,
     fontSize: 14,
-    color: Colors.blue,
+    color: Colors.primary,
   },
   headline: {
     fontFamily: Typography.bold,
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
   tripPnr: {
     fontFamily: Typography.latinBold,
     fontSize: 13,
-    color: Colors.blue,
+    color: Colors.primary,
     letterSpacing: 0.5,
   },
   tripAction: {
@@ -407,6 +407,6 @@ const styles = StyleSheet.create({
   tripActionText: {
     fontFamily: Typography.semiBold,
     fontSize: 13,
-    color: Colors.blue,
+    color: Colors.primary,
   },
 });

@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
   calCell: { width: `${100 / 7}%`, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
   calWeekday: { fontFamily: Typography.regular, fontSize: 12, color: Colors.inkMuted },
   calDay: { width: 42, height: 42, borderRadius: Radii.pill, alignItems: 'center', justifyContent: 'center' },
-  calToday: { backgroundColor: Colors.blueTint },
+  calToday: { backgroundColor: Colors.primaryTint },
   calDayText: { fontFamily: Typography.semiBold, fontSize: 17, color: Colors.ink },
   calDayOff: { color: Colors.inkMuted, opacity: 0.45 },
   payBackdrop: {

@@ -50,7 +50,7 @@ export default function TicketsScreen() {
         empty={
           <View style={styles.empty}>
             <View style={styles.emptyIcon}>
-              <TicketIcon size={30} color={Colors.blue} />
+              <TicketIcon size={30} color={Colors.primary} />
             </View>
             <Text style={styles.emptyTitle}>अभी कोई टिकट नहीं है</Text>
             <Text style={styles.emptyBody}>
@@ -114,7 +114,7 @@ export default function TicketsScreen() {
                   </Text>
                   <View style={styles.more}>
                     <Text style={styles.moreText}>देखें</Text>
-                    <ChevronRight size={16} color={Colors.blue} />
+                    <ChevronRight size={16} color={Colors.primary} />
                   </View>
                 </View>
               </Card>
@@ -142,8 +142,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
   },
   tabOn: {
-    backgroundColor: Colors.blueTint,
-    borderColor: Colors.blueTint,
+    backgroundColor: Colors.primaryTint,
+    borderColor: Colors.primaryTint,
   },
   tabText: {
     fontFamily: Typography.medium,
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   },
   tabTextOn: {
     fontFamily: Typography.semiBold,
-    color: Colors.blue,
+    color: Colors.primary,
   },
   cardPad: {
     padding: 0,
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: Colors.blueTint,
+    backgroundColor: Colors.primaryTint,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: Radii.pill,
@@ -199,12 +199,12 @@ const styles = StyleSheet.create({
   pnrLabel: {
     fontFamily: Typography.regular,
     fontSize: 11,
-    color: Colors.blue,
+    color: Colors.primary,
   },
   pnrValue: {
     fontFamily: Typography.latinBold,
     fontSize: 13,
-    color: Colors.blue,
+    color: Colors.primary,
     letterSpacing: 0.5,
   },
   seatInfo: {
@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   moreText: {
     fontFamily: Typography.semiBold,
     fontSize: 14,
-    color: Colors.blue,
+    color: Colors.primary,
   },
   empty: {
     alignItems: 'center',
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.blueTint,
+    backgroundColor: Colors.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
   },

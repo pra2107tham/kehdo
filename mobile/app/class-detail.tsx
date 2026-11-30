@@ -79,7 +79,7 @@ export default function ClassDetailScreen() {
             <View style={styles.classCardHeader}>
               <View style={styles.radioRow}>
                 {chosen ? (
-                  <CheckCircle2 size={22} color={Colors.blue} />
+                  <CheckCircle2 size={22} color={Colors.primary} />
                 ) : (
                   <Circle size={22} color={Colors.border} />
                 )}
@@ -106,7 +106,7 @@ export default function ClassDetailScreen() {
         onPress={() => setTopic('CLASS')}
         style={styles.guideCard}
       >
-        <HelpCircle size={20} color={Colors.blue} />
+        <HelpCircle size={20} color={Colors.primary} />
         <View style={styles.guideTextCol}>
           <Text style={styles.guideTitle}>समझाइए — ये क्लास क्या होती हैं?</Text>
           <Text style={styles.guideSub}>1A, 2A, 3A, SL में क्या अंतर है जाने</Text>
@@ -148,8 +148,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   cardChosen: {
-    borderColor: Colors.blue,
-    backgroundColor: '#F7FAFF',
+    borderColor: Colors.primary,
+    backgroundColor: Colors.inset,
   },
   classCardHeader: {
     flexDirection: 'row',
@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: Colors.blueTint,
+    backgroundColor: Colors.primaryTint,
     borderRadius: Radii.card,
     padding: 14,
     marginVertical: 6,
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   guideTitle: {
     fontFamily: Typography.semiBold,
     fontSize: 15,
-    color: Colors.blue,
+    color: Colors.primary,
   },
   guideSub: {
     fontFamily: Typography.regular,

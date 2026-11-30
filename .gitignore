@@ -23,3 +23,10 @@ ios/
 # Built by backend/deploy.sh from mobile/, not source.
 backend/web/
 .playwright-mcp/
+
+# local-only: too big for GitHub, personal, or scratch
+*.apk
+demo-video/out/
+my-screenshots/
+scratch_shot.sh
+.claude/

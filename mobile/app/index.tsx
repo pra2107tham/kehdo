@@ -112,7 +112,7 @@ export default function LanguagePickScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bg },
   scroll: { padding: 20, paddingBottom: 92 },
-  wordmark: { fontFamily: Typography.bold, fontSize: 26, color: Colors.blue, marginBottom: 10 },
+  wordmark: { fontFamily: Typography.bold, fontSize: 26, color: Colors.primary, marginBottom: 10 },
   headline: { fontFamily: Typography.bold, fontSize: 24, color: Colors.ink },
   subline: {
     fontFamily: Typography.regular,
@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
     padding: Sizes.cardPadding,
     marginBottom: Sizes.cardGap,
   },
-  langCardActive: { backgroundColor: Colors.blueTint },
+  langCardActive: { backgroundColor: Colors.primaryTint },
   langNative: { fontFamily: Typography.bold, fontSize: 20, color: Colors.ink },
   langLatin: { fontFamily: Typography.regular, fontSize: 14, color: Colors.inkSecondary, marginTop: 2 },
   radio: {
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioActive: { backgroundColor: Colors.blue },
+  radioActive: { backgroundColor: Colors.primary },
   moreLabel: {
     fontFamily: Typography.semiBold,
     fontSize: 14,
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
   cta: {
     height: Sizes.control,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.blue,
+    backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },

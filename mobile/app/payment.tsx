@@ -10,25 +10,42 @@ import { Card, Inset, Row, Screen } from '../src/ui/kit';
 import { paymentCancelled, paymentSucceeded } from '../src/voice/paymentBridge';
 import { useBooking, total } from '../src/booking';
 import { niceDate, rupees, trainLabel } from '../src/format';
+import { JourneyCard, type Journey } from '../src/components/JourneyCard';
 import { Colors, Radii, Typography } from '../src/theme/tokens';
 
 const BASE = (process.env.EXPO_PUBLIC_GATEWAY_URL ?? 'ws://localhost:8000').replace(/^ws/, 'http');
 
 export default function PaymentScreen() {
   const router = useRouter();
-  const { review } = useLocalSearchParams<{ review?: string }>();
+  const { review, journey: journeyRaw } = useLocalSearchParams<{
+    review?: string;
+    journey?: string;
+  }>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
   const { draft, reset } = useBooking();
 
-  // The agent wrote the review line; the amount inside it is the one the
-  // booking tool quoted, so read it from there rather than inventing a total.
-  const byVoice = !!review;
-  const amount = byVoice
-    ? (review?.match(/₹\s?[\d,]+/)?.[0] ?? null)
-    : draft.travelClass
-      ? rupees(total(draft))
-      : null;
+  // The agent sends the review as fields, so the amount is a number the
+  // booking tool quoted — not something scraped back out of a sentence. The
+  // old regex wanted a leading symbol and so found nothing in "3155 ₹",
+  // which left this screen asking for payment of a blank amount.
+  const journey: Journey | null = React.useMemo(() => {
+    if (!journeyRaw) return null;
+    try {
+      return JSON.parse(journeyRaw) as Journey;
+    } catch {
+      return null; // a malformed param must not take the screen down
+    }
+  }, [journeyRaw]);
+
+  const byVoice = !!review || !!journey;
+  const amount = journey
+    ? rupees(journey.fare)
+    : review
+      ? (review.match(/₹\s?[\d,]+/)?.[0] ?? null)
+      : draft.travelClass
+        ? rupees(total(draft))
+        : null;
 
   const pay = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -82,32 +99,36 @@ export default function PaymentScreen() {
       title="भुगतान"
       badge="S7"
       action={{
-        label: busy ? 'भुगतान हो रहा है…' : `Google Pay (UPI) से ${amount ?? ''} दीजिए`,
+        label: busy ? 'भुगतान हो रहा है…' : `UPI से ${amount ?? ''} दीजिए`,
         onPress: pay,
         busy,
         secondary: { label: 'अभी नहीं', onPress: cancel },
       }}
     >
-      <Card>
-        <Text style={styles.cardTitle}>आपकी बुकिंग</Text>
-        {byVoice ? (
-          <Text style={styles.review}>{review}</Text>
-        ) : draft.train && draft.travelClass ? (
-          <>
-            <Text style={styles.review}>{trainLabel(draft.train)}</Text>
-            <Inset>
-              <Row label="रास्ता" value={`${draft.fromName} → ${draft.toName}`} />
-              <Row label="तारीख़" value={niceDate(draft.date, false)} />
-              <Row
-                label={`${draft.travelClass.local || draft.travelClass.code} × ${draft.passengers.length}`}
-                value={rupees(total(draft))}
-              />
-            </Inset>
-          </>
-        ) : null}
-      </Card>
+      {journey && <JourneyCard journey={journey} />}
 
-      {!!amount && (
+      {!journey && (
+        <Card>
+          <Text style={styles.cardTitle}>आपकी बुकिंग</Text>
+          {byVoice ? (
+            <Text style={styles.review}>{review}</Text>
+          ) : draft.train && draft.travelClass ? (
+            <>
+              <Text style={styles.review}>{trainLabel(draft.train)}</Text>
+              <Inset>
+                <Row label="रास्ता" value={`${draft.fromName} → ${draft.toName}`} />
+                <Row label="तारीख़" value={niceDate(draft.date, false)} />
+                <Row
+                  label={`${draft.travelClass.local || draft.travelClass.code} × ${draft.passengers.length}`}
+                  value={rupees(total(draft))}
+                />
+              </Inset>
+            </>
+          ) : null}
+        </Card>
+      )}
+
+      {!journey && !!amount && (
         <View style={styles.totalCard}>
           <Text style={styles.totalLabel}>कुल राशि</Text>
           <Text style={styles.totalVal}>{amount}</Text>
@@ -133,10 +154,10 @@ const styles = StyleSheet.create({
   review: { fontFamily: Typography.semiBold, fontSize: 17, color: Colors.ink, lineHeight: 26 },
   totalCard: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: Colors.blueTint, borderRadius: Radii.card, padding: 16,
+    backgroundColor: Colors.primaryTint, borderRadius: Radii.card, padding: 16,
   },
-  totalLabel: { fontFamily: Typography.semiBold, fontSize: 16, color: Colors.blue },
-  totalVal: { fontFamily: Typography.bold, fontSize: 24, color: Colors.blue },
+  totalLabel: { fontFamily: Typography.semiBold, fontSize: 16, color: Colors.primary },
+  totalVal: { fontFamily: Typography.bold, fontSize: 24, color: Colors.primary },
   failedBox: { backgroundColor: Colors.redTint, borderRadius: Radii.tile, padding: 14 },
   failedText: { fontFamily: Typography.medium, fontSize: 15, color: Colors.redText, lineHeight: 22 },
   safeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },

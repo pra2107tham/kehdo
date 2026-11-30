@@ -84,7 +84,7 @@ export default function ReviewScreen() {
 
       {/* Voice Read Aloud Button */}
       <Pressable onPress={readReviewAloud} style={styles.speakBtn}>
-        <Volume2 size={18} color={Colors.blue} />
+        <Volume2 size={18} color={Colors.primary} />
         <Text style={styles.speakBtnText}>पूरा ब्योरा सुनकर परखें</Text>
       </Pressable>
 
@@ -94,7 +94,7 @@ export default function ReviewScreen() {
         {draft.passengers.map((p) => (
           <View key={p.id} style={styles.passengerRow}>
             <View style={styles.passengerAvatar}>
-              <User size={16} color={Colors.blue} />
+              <User size={16} color={Colors.primary} />
             </View>
             <View style={styles.passengerInfo}>
               <Text style={styles.passengerName}>{p.local || p.name}</Text>
@@ -169,13 +169,13 @@ const styles = StyleSheet.create({
     gap: 8,
     height: Sizes.controlSm,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.blueTint,
+    backgroundColor: Colors.primaryTint,
     marginVertical: 2,
   },
   speakBtnText: {
     fontFamily: Typography.semiBold,
     fontSize: 14,
-    color: Colors.blue,
+    color: Colors.primary,
   },
   section: {
     fontFamily: Typography.semiBold,
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.blueTint,
+    backgroundColor: Colors.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   total: {
     fontFamily: Typography.latinBold,
     fontSize: 24,
-    color: Colors.blue,
+    color: Colors.primary,
   },
   safe: {
     flexDirection: 'row',

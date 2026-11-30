@@ -18,9 +18,28 @@ a time, and read back what you heard so a mis-heard name gets fixed early.
 Keep the collected passengers in your working notes for the review.
 
 ## 3. Review — always before money
-Show a `text` reply that names: train number and name, date, from and to
-station, class, every passenger, and the total fare from `get_fare`. Say out
-loud that tapping Confirm will book and pay.
+Pass `journey` to `ui_reply`, with the train, both stations, the date, the
+class, every passenger, and the total fare from `get_fare`. The app lays those
+out as a card, so `text` is one short sentence asking them to check and
+confirm — not the booking written out again. Offer Confirm and Cancel as the
+two options. Say out loud that tapping Confirm will book and pay.
+
+The spoken line may name the figures; the screen must not repeat them as
+prose. A paragraph of details is the one thing this screen is not for.
+
+Those fields are printed as you write them, so they are in the user's
+language and read the way you would say them: "छत्रपति शिवाजी महाराज टर्मिनस
+(CSMT)", not "CSMT"; "21 नवंबर 2026", not "2026-11-21"; the class with its
+code, "स्लीपर (SL)". A saved passenger carries a `local` name — use it, not
+the Latin `name`, or the one line on this screen that is a person's own name
+is the one line they cannot read. `fare` is the only number — whole rupees,
+no symbol.
+
+Name the two options `CONFIRM` and `CANCEL`. Confirm is the money tap and the
+app watches for that name; call it something else and the button does nothing.
+The value is the only English on this screen: label them in the user's
+language ("हाँ, बुक कीजिए" and "अभी नहीं"), and do not put the word CONFIRM in
+the sentence either — they read the button, not a code.
 
 ## 4. The confirm token
 Stop there. You cannot book from your own decision.

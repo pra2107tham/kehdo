@@ -35,11 +35,11 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from google.adk.agents.live_request_queue import LiveRequestQueue
 from google.adk.events import Event
@@ -50,6 +50,7 @@ from google.genai import types
 import httpx
 
 from . import agent, names
+from .ui import passengers_of, pnr_of
 from . import tools as data_tools
 
 load_dotenv()
@@ -229,10 +230,14 @@ def _from_app(queue: LiveRequestQueue, raw: str) -> None:
 
     kind = msg.get("type")
     value = str(msg.get("value", ""))
-    if kind == "choice" and value.lower() in ("confirm", "yes"):
-        # The agent often renders the review as a single_choice whose Confirm
-        # option is value "confirm". That tap is the money tap, so treat it as
-        # one — otherwise the agent waits for a token the app never sends.
+    if kind == "choice" and value.lower().startswith(("confirm", "yes")):
+        # The agent renders the review as a single_choice whose Confirm option
+        # is value "confirm". That tap is the money tap, so treat it as one —
+        # otherwise the agent waits for a token the app never sends.
+        #
+        # Matched by prefix, not equality: the model names the option itself
+        # and reaches for "CONFIRM_BOOKING" about as often as "CONFIRM". An
+        # exact match turns that whim into a dead Confirm button.
         kind = "confirm"
 
     if kind == "text":
@@ -259,6 +264,10 @@ def _from_app(queue: LiveRequestQueue, raw: str) -> None:
 
 async def _pump(ws: WebSocket, user_id: str, session_id: str, queue: LiveRequestQueue) -> None:
     """Forward the ADK event stream to the app until the socket goes away."""
+    # What this turn has said out loud, and whether it drew anything. The model
+    # is told to finish every turn with a ui_reply and mostly does; when it does
+    # not, the screen would simply never change.
+    turn: dict[str, Any] = {"said": "", "shown": False, "people": []}
     try:
         async for event in runner.run_live(
             user_id=user_id,
@@ -266,7 +275,7 @@ async def _pump(ws: WebSocket, user_id: str, session_id: str, queue: LiveRequest
             live_request_queue=queue,
             run_config=agent.run_config(),
         ):
-            await _forward(ws, event)
+            await _forward(ws, event, turn)
     except asyncio.CancelledError:
         raise
     except Exception as e:  # the model or the network died; tell the user, do not hang
@@ -274,7 +283,7 @@ async def _pump(ws: WebSocket, user_id: str, session_id: str, queue: LiveRequest
         await _send(ws, {"type": "error", "message": str(e)})
 
 
-async def _forward(ws: WebSocket, event: Event) -> None:
+async def _forward(ws: WebSocket, event: Event, turn: dict[str, Any]) -> None:
     if (t := event.input_transcription) and t.text:
         await _send(ws, {"type": "transcript", "role": "user", "text": t.text,
                          "partial": not t.finished})
@@ -283,6 +292,7 @@ async def _forward(ws: WebSocket, event: Event) -> None:
                          "partial": not t.finished})
         if t.finished:
             log.info("SAID  %s", t.text)
+            turn["said"] = t.text
 
     if event.content and event.author != "user":
         for part in event.content.parts or []:
@@ -294,6 +304,17 @@ async def _forward(ws: WebSocket, event: Event) -> None:
         await _send(ws, {"type": "step", "tool": call.name, "detail": _chip(call)})
 
     for resp in event.get_function_responses():
+        if resp.name == names.CREATE_BOOKING and (pnr := pnr_of(resp.response)):
+            # The ticket is the one screen the model keeps forgetting to draw.
+            # The booking is not a reply, so it does not seal the turn — it
+            # just opens the ticket, the way paying in the tap flow does.
+            log.info("BOOKED %s", pnr)
+            turn["shown"] = True  # the ticket is this turn's screen
+            await _send(ws, {"type": "booked", "pnr": pnr})
+            continue
+        if resp.name == names.LIST_PASSENGERS:
+            turn["people"] = passengers_of(resp.response)
+            continue
         if resp.name != names.UI_REPLY:
             continue
         payload = resp.response or {}
@@ -303,6 +324,7 @@ async def _forward(ws: WebSocket, event: Event) -> None:
             log.info("SHOWN %s | %s", reply.get("text"),
                      [o.get("value") for o in reply.get("options") or []]
                      or [i.get("value") for i in reply.get("items") or []])
+            turn["shown"] = True
             await _send(ws, {"type": "ui_reply", "reply": reply})
         else:
             # The tool already told the model what was wrong; it will retry.
@@ -312,7 +334,33 @@ async def _forward(ws: WebSocket, event: Event) -> None:
         await _send(ws, {"type": "interrupted"})
     if event.interaction_status:
         # Treat a turn as done on IDLE, not on turn_complete (AGENTS.md §6).
-        await _send(ws, {"type": "status", "value": event.interaction_status.value})
+        status = event.interaction_status.value
+        if status == "IDLE":
+            if turn["said"] and not turn["shown"]:
+                # The model asked for the passenger's name out loud and drew
+                # nothing, so the last screen stayed up with its chips already
+                # sealed and the booking looked stuck. Saying it is the one
+                # thing it did not forget, so put that on screen.
+                log.warning("UNDRAWN %s", turn["said"])
+                await _send(ws, {"type": "ui_reply", "reply": _undrawn(
+                    turn["said"], turn["people"], ws.query_params.get("lang", "hi"))})
+            turn["said"], turn["shown"], turn["people"] = "", False, []
+        await _send(ws, {"type": "status", "value": status})
+
+
+_NEW_PASSENGER = {"hi": "नया यात्री जोड़िए", "mr": "नवीन प्रवासी जोडा"}
+
+
+def _undrawn(said: str, people: list[dict], lang: str) -> dict:
+    """What to draw for a turn the model only spoke. If it just looked up the
+    saved passengers, they are what it was asking about, so make them tappable
+    (ids are what the model itself picks with) instead of leaving bare text."""
+    if not people:
+        return {"type": "text", "text": said, "options": [], "items": []}
+    options = [{"label": p.get("local") or p["name"], "value": p["id"]}
+               for p in people if p.get("id") and p.get("name")]
+    options.append({"label": _NEW_PASSENGER.get(lang, _NEW_PASSENGER["hi"]), "value": "new"})
+    return {"type": "single_choice", "text": said, "options": options, "items": []}
 
 
 def _chip(call: types.FunctionCall) -> str:
@@ -330,6 +378,38 @@ async def _send(ws: WebSocket, payload: dict[str, Any]) -> None:
         await ws.send_text(json.dumps(payload, ensure_ascii=False))
     except (WebSocketDisconnect, RuntimeError):
         pass  # socket closed mid-turn; the pump task is being cancelled anyway
+
+
+# --- the installable build ---------------------------------------------------
+# Sideloading the APK off a laptop over a cable is the slowest part of showing
+# this to anyone, so the gateway hands it out too: one link, any phone.
+_APK = Path(__file__).resolve().parent.parent / "dist" / "kehdo.apk"
+
+
+# HEAD as well as GET: some download managers probe before fetching, and a
+# 405 there stops the download before it starts.
+@api.api_route("/apk", methods=["GET", "HEAD"], include_in_schema=False)
+async def apk() -> StreamingResponse:
+    """The standalone Android build, pointed at this same gateway.
+
+    Streamed rather than a FileResponse on purpose: Cloud Run caps a response
+    that carries a Content-Length, and this one is far over it. Yielding the
+    file in chunks with no length makes uvicorn send it Transfer-Encoding:
+    chunked, which Cloud Run streams without a size limit.
+    """
+    if not _APK.is_file():
+        raise HTTPException(404, "no APK in this image")
+
+    def chunks() -> Iterator[bytes]:
+        with _APK.open("rb") as f:
+            while block := f.read(1 << 20):
+                yield block
+
+    return StreamingResponse(
+        chunks(),
+        media_type="application/vnd.android.package-archive",
+        headers={"Content-Disposition": 'attachment; filename="kehdo.apk"'},
+    )
 
 
 # --- the app itself ----------------------------------------------------------

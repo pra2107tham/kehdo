@@ -51,7 +51,7 @@ export default function TrainInfoScreen() {
                 style={styles.liveBtn}
                 onPress={() => router.push({ pathname: '/live', params: { train: d.train_no } })}
               >
-                <Radio size={18} color={Colors.blue} />
+                <Radio size={18} color={Colors.primary} />
                 <Text style={styles.liveText}>अभी कहाँ है, देखिए</Text>
               </Pressable>
             </Card>
@@ -114,15 +114,15 @@ const styles = StyleSheet.create({
   name: { fontFamily: Typography.semiBold, fontSize: 19, color: Colors.ink },
   route: { fontFamily: Typography.regular, fontSize: 15, color: Colors.inkSecondary },
   liveBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 2 },
-  liveText: { fontFamily: Typography.semiBold, fontSize: 15, color: Colors.blue },
+  liveText: { fontFamily: Typography.semiBold, fontSize: 15, color: Colors.primary },
   days: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   day: {
     minWidth: 46, height: 40, paddingHorizontal: 6, borderRadius: Radii.inset,
     backgroundColor: Colors.inset, alignItems: 'center', justifyContent: 'center',
   },
-  dayOn: { backgroundColor: Colors.blueTint },
+  dayOn: { backgroundColor: Colors.primaryTint },
   dayText: { fontFamily: Typography.medium, fontSize: 13, color: Colors.inkMuted },
-  dayTextOn: { fontFamily: Typography.semiBold, color: Colors.blue },
+  dayTextOn: { fontFamily: Typography.semiBold, color: Colors.primary },
   note: { fontFamily: Typography.regular, fontSize: 14, color: Colors.inkSecondary },
   fareRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   fareLeft: { gap: 2 },
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   fare: { fontFamily: Typography.bold, fontSize: 18, color: Colors.ink },
   stop: { flexDirection: 'row', gap: 12 },
   rail: { alignItems: 'center', width: 16 },
-  dot: { width: 10, height: 10, borderRadius: 999, backgroundColor: Colors.blue, marginTop: 5 },
+  dot: { width: 10, height: 10, borderRadius: 999, backgroundColor: Colors.primary, marginTop: 5 },
   line: { flex: 1, width: 2, backgroundColor: Colors.border, marginVertical: 2 },
   stopBody: { flex: 1, paddingBottom: 12 },
   stopName: { fontFamily: Typography.semiBold, fontSize: 16, color: Colors.ink },

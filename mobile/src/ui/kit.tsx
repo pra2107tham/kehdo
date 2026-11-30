@@ -78,7 +78,7 @@ export function Header({
           hitSlop={6}
         >
           {voiceReplies ? (
-            <Volume2 size={15} color={Colors.blue} />
+            <Volume2 size={15} color={Colors.primary} />
           ) : (
             <VolumeX size={15} color={Colors.inkMuted} />
           )}
@@ -124,7 +124,7 @@ export type Action = {
 /** The bottom of a screen where something is decided. */
 export function ActionBar({ action }: { action: Action }) {
   const bg =
-    action.tone === 'go' ? Colors.green : action.tone === 'danger' ? Colors.red : Colors.blue;
+    action.tone === 'go' ? Colors.green : action.tone === 'danger' ? Colors.red : Colors.primary;
   return (
     <View style={s.actionBar}>
       {action.secondary && (
@@ -210,9 +210,9 @@ export const Inset = ({ children, style }: { children: React.ReactNode; style?: 
   <View style={[s.inset, style]}>{children}</View>
 );
 
-export const Pill = ({ text, tone = 'blue' }: { text: string; tone?: ToneName }) => (
+export const Pill = ({ text, tone = 'blue', mono }: { text: string; tone?: ToneName; mono?: boolean }) => (
   <View style={[s.pill, { backgroundColor: Tone[tone].bg }]}>
-    <Text style={[s.pillText, { color: Tone[tone].text }]}>{text}</Text>
+    <Text style={[s.pillText, { color: Tone[tone].text }, mono && { fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, Menlo, monospace' }), letterSpacing: 0.5 }]}>{text}</Text>
   </View>
 );
 
@@ -237,7 +237,7 @@ export function Button({
   tone?: 'primary' | 'quiet' | 'danger';
 }) {
   const bg =
-    tone === 'primary' ? Colors.blue : tone === 'danger' ? Colors.redTint : Colors.surface;
+    tone === 'primary' ? Colors.primary : tone === 'danger' ? Colors.redTint : Colors.surface;
   const fg = tone === 'primary' ? '#FFFFFF' : tone === 'danger' ? Colors.redText : Colors.ink;
   return (
     <Pressable
@@ -264,7 +264,7 @@ export function Async<T>({
   if (state.loading) {
     return (
       <View style={s.centre}>
-        <ActivityIndicator color={Colors.blue} />
+        <ActivityIndicator color={Colors.primary} />
         <Text style={s.muted}>लाया जा रहा है…</Text>
       </View>
     );
@@ -328,18 +328,18 @@ const s = StyleSheet.create({
   rootTitle: {
     fontFamily: Typography.bold,
     fontSize: 17,
-    color: Colors.blue,
+    color: Colors.primary,
   },
   badge: {
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.blueTint,
+    backgroundColor: Colors.primaryTint,
   },
   badgeText: {
     fontFamily: Typography.latinBold,
     fontSize: 11,
-    color: Colors.blue,
+    color: Colors.primary,
   },
   headerRight: {
     flexDirection: 'row',
@@ -356,7 +356,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   roundBtnActive: {
-    backgroundColor: Colors.blueTint,
+    backgroundColor: Colors.primaryTint,
   },
   card: {
     backgroundColor: Colors.surface,
@@ -367,8 +367,8 @@ const s = StyleSheet.create({
     borderColor: Colors.border,
   },
   cardOn: {
-    borderColor: Colors.blue,
-    backgroundColor: '#F8FAFD',
+    borderColor: Colors.primary,
+    backgroundColor: Colors.inset,
   },
   inset: {
     backgroundColor: Colors.inset,

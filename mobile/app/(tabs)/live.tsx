@@ -63,7 +63,7 @@ export default function LiveScreen() {
                     {trainLabel(data)}
                   </Text>
                   <Pressable onPress={live.retry} hitSlop={8}>
-                    <RefreshCw size={18} color={Colors.blue} />
+                    <RefreshCw size={18} color={Colors.primary} />
                   </Pressable>
                 </View>
                 <Pill
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     height: Sizes.input,
     paddingHorizontal: 22,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.blue,
+    backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   stop: { flexDirection: 'row', gap: 12 },
   rail: { alignItems: 'center', width: 18 },
   dot: { width: 12, height: 12, borderRadius: 999, marginTop: 4 },
-  dotNow: { width: 16, height: 16, borderWidth: 4, borderColor: Colors.blueTint },
+  dotNow: { width: 16, height: 16, borderWidth: 4, borderColor: Colors.primaryTint },
   line: { flex: 1, width: 2, backgroundColor: Colors.border, marginVertical: 2 },
   stopBody: { flex: 1, paddingBottom: 14, gap: 2 },
   stopName: { fontFamily: Typography.semiBold, fontSize: 16, color: Colors.ink },
@@ -160,6 +160,6 @@ const styles = StyleSheet.create({
   times: { fontFamily: Typography.regular, fontSize: 14, color: Colors.inkSecondary },
   dim: { color: Colors.inkMuted },
   hereBox: { marginTop: 6, paddingVertical: 8 },
-  here: { fontFamily: Typography.semiBold, fontSize: 14, color: Colors.blue },
+  here: { fontFamily: Typography.semiBold, fontSize: 14, color: Colors.primary },
   muted: { fontFamily: Typography.regular, fontSize: 15, color: Colors.inkMuted, padding: 16 },
 });

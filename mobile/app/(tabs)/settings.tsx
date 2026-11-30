@@ -68,7 +68,7 @@ export default function SettingsScreen() {
               setVoiceReplies(v);
               if (!v) Speech.stop();
             }}
-            trackColor={{ true: Colors.blue, false: Colors.border }}
+            trackColor={{ true: Colors.primary, false: Colors.border }}
           />
         </View>
         <View style={styles.pills}>
@@ -98,7 +98,7 @@ export default function SettingsScreen() {
             has probably set it once already. Sending them there beats a second
             setting that only this app obeys. */}
         <View style={styles.linkRow}>
-          <Type size={20} color={Colors.blue} />
+          <Type size={20} color={Colors.primary} />
           <Text style={styles.linkText}>फ़ोन की सेटिंग में अक्षर बड़े कीजिए</Text>
           <ChevronRight size={18} color={Colors.inkMuted} />
         </View>
@@ -107,7 +107,7 @@ export default function SettingsScreen() {
       <SectionTitle>{c.passengers}</SectionTitle>
       <Card onPress={() => router.push('/saved-passengers')}>
         <View style={styles.linkRow}>
-          <Users size={20} color={Colors.blue} />
+          <Users size={20} color={Colors.primary} />
           <Text style={styles.linkText}>सहेजे गए यात्री</Text>
           <ChevronRight size={18} color={Colors.inkMuted} />
         </View>
@@ -115,7 +115,7 @@ export default function SettingsScreen() {
 
       <Card onPress={() => router.push('/help')}>
         <View style={styles.linkRow}>
-          <Info size={20} color={Colors.blue} />
+          <Info size={20} color={Colors.primary} />
           <Text style={styles.linkText}>{c.help}</Text>
           <ChevronRight size={18} color={Colors.inkMuted} />
         </View>
@@ -137,9 +137,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18, height: 44, justifyContent: 'center', borderRadius: Radii.pill,
     backgroundColor: Colors.inset, borderWidth: 1, borderColor: Colors.border,
   },
-  pillOn: { backgroundColor: Colors.blueTint, borderColor: Colors.blue },
+  pillOn: { backgroundColor: Colors.primaryTint, borderColor: Colors.primary },
   pillText: { fontFamily: Typography.medium, fontSize: 16, color: Colors.inkSecondary },
-  pillTextOn: { fontFamily: Typography.semiBold, color: Colors.blue },
+  pillTextOn: { fontFamily: Typography.semiBold, color: Colors.primary },
   note: { fontFamily: Typography.regular, fontSize: 13, color: Colors.inkMuted, lineHeight: 20 },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   switchLabel: { fontFamily: Typography.semiBold, fontSize: 16, color: Colors.ink },

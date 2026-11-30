@@ -1,0 +1,7 @@
+# What `gcloud builds submit` leaves behind. dist/ (the 109 MB APK) is here
+# because uploading it on every deploy took most of an hour on a slow uplink;
+# the Dockerfile copies it out of the live image instead.
+.gcloudignore
+.git
+dist/
+#!include:.gitignore

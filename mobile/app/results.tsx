@@ -80,7 +80,7 @@ export default function ResultsScreen() {
                     }
                   >
                     <Text style={styles.infoLinkText}>जानकारी</Text>
-                    <ChevronRight size={14} color={Colors.blue} />
+                    <ChevronRight size={14} color={Colors.primary} />
                   </Pressable>
                 </View>
 
@@ -166,12 +166,12 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     paddingHorizontal: 6,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.blueTint,
+    backgroundColor: Colors.primaryTint,
   },
   infoLinkText: {
     fontFamily: Typography.semiBold,
     fontSize: 12,
-    color: Colors.blue,
+    color: Colors.primary,
   },
   insetMargin: {
     marginVertical: 4,
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: Colors.blue,
+    backgroundColor: Colors.primary,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: Radii.pill,

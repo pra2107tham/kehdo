@@ -21,25 +21,35 @@ import {
   Keyboard,
   RefreshCw,
   Send,
-  Sparkles,
 } from 'lucide-react-native';
 import { Colors, Radii, Sizes, Tone, Typography, type ToneName } from '../src/theme/tokens';
 import { VoiceOrb } from '../src/components/VoiceOrb';
+import { JourneyCard } from '../src/components/JourneyCard';
 import { Header } from '../src/ui/kit';
 import { DateSheet } from '../src/components/DateSheet';
 import { SamjhaoSheet, type SamjhaoTopic } from '../src/components/SamjhaoSheet';
 import { useVoiceSession, UiReply } from '../src/voice/useVoiceSession';
+import { useDemoSession } from '../src/voice/useDemoSession';
+
+// No live voice backend for the web build: it plays a scripted booking instead.
+const useSession = Platform.OS === 'web' ? useDemoSession : useVoiceSession;
 import { awaitPayment } from '../src/voice/paymentBridge';
-import { useBooking } from '../src/booking';
 
 export default function VoiceScreen() {
   const router = useRouter();
-  const session = useVoiceSession('hi');
-  const { draft: bookingDraft } = useBooking();
+  const session = useSession('hi');
   const [topic, setTopic] = useState<SamjhaoTopic | null>(null);
   const [typing, setTyping] = useState(false);
   const [draft, setDraft] = useState('');
   const [pickingDate, setPickingDate] = useState(false);
+
+  // Paying by voice used to end nowhere: the agent speaks the PNR and draws no
+  // screen. The booking itself opens the ticket, as paying in the tap flow does.
+  useEffect(() => {
+    if (session.booked) {
+      router.push({ pathname: '/ticket', params: { pnr: session.booked } });
+    }
+  }, [session.booked]);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   // Open the mic as soon as the socket is up — the user pressed the orb to get here.
@@ -160,15 +170,20 @@ export default function VoiceScreen() {
                   <Text style={styles.aiText}>{turn.reply.text}</Text>
                 </View>
               </View>
+              {!!turn.reply.journey && <JourneyCard journey={turn.reply.journey} />}
               {turn.reply.type !== 'text' && !turn.answered && (
                 <Choices
                   reply={turn.reply}
                   onPick={(v: string, label: string) => {
-                    if (v.toLowerCase() === 'confirm') {
+                    // Prefix, not equality: the agent may call it
+                    // CONFIRM or CONFIRM_BOOKING. Same gateway rule.
+                    if (v.toLowerCase().startsWith('confirm')) {
                       awaitPayment(() => session.confirm());
                       return router.push({
                         pathname: '/payment',
-                        params: { review: turn.reply.text },
+                        params: turn.reply.journey
+                          ? { journey: JSON.stringify(turn.reply.journey) }
+                          : { review: turn.reply.text },
                       });
                     }
                     if (
@@ -216,65 +231,6 @@ export default function VoiceScreen() {
             ))}
           </View>
         )}
-
-        {/* Live "आपका सफ़र" Booking Chip Card */}
-        <View style={styles.journeyCard}>
-          <View style={styles.journeyHeader}>
-            <View style={styles.journeyTitleRow}>
-              <Sparkles size={14} color={Colors.blue} />
-              <Text style={styles.journeyTitle}>आपका सफ़र</Text>
-            </View>
-            <View style={[styles.journeyStatusPill, { backgroundColor: Colors.greenTint }]}>
-              <Text style={styles.journeyStatusText}>प्रगति पर ✓</Text>
-            </View>
-          </View>
-
-          <View style={styles.tilesContainer}>
-            <View style={styles.tileRow}>
-              <View style={[styles.tileBox, { backgroundColor: Colors.greenTint }]}>
-                <Text style={styles.tileLabel}>ट्रेन</Text>
-                <Text style={[styles.tileValue, { color: Colors.greenText }]}>
-                  {bookingDraft.train?.name || 'चालुक्य एक्सप्रेस ✓'}
-                </Text>
-              </View>
-              <View style={[styles.tileBox, { backgroundColor: Colors.blueTint }]}>
-                <Text style={styles.tileLabel}>कहाँ से</Text>
-                <Text style={[styles.tileValue, { color: Colors.blue }]}>
-                  {bookingDraft.fromName || 'दादर (DR) ✓'}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.tileRow}>
-              <View style={[styles.tileBox, { backgroundColor: Colors.greenTint }]}>
-                <Text style={styles.tileLabel}>कहाँ तक</Text>
-                <Text style={[styles.tileValue, { color: Colors.greenText }]}>
-                  {bookingDraft.toName || 'तिरुपति (TPTY) ✓'}
-                </Text>
-              </View>
-              <View style={[styles.tileBox, { backgroundColor: Colors.yellowTint }]}>
-                <Text style={styles.tileLabel}>तारीख़ · क्लास</Text>
-                <Text style={[styles.tileValue, { color: Colors.yellowText }]}>
-                  {bookingDraft.travelClass?.code ? `कल · ${bookingDraft.travelClass.code} ✓` : 'कल · 3A ✓'}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.journeyActions}>
-            <Pressable
-              onPress={() => router.push('/results')}
-              style={styles.journeyBtnSecondary}
-            >
-              <Text style={styles.journeyBtnSecondaryText}>ट्रेनें दिखाइए →</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => router.push('/review')}
-              style={styles.journeyBtnPrimary}
-            >
-              <Text style={styles.journeyBtnPrimaryText}>सीधे पुष्टि →</Text>
-            </Pressable>
-          </View>
-        </View>
 
         {!!session.error && (
           <View style={styles.errorCard}>
@@ -412,7 +368,7 @@ function Choices({
           </View>
           <Pressable onPress={() => setOpen(true)} style={styles.moreBtn}>
             <Text style={styles.moreText}>सभी {rows.length} देखिए</Text>
-            <ChevronDown size={18} color={Colors.blue} />
+            <ChevronDown size={18} color={Colors.primary} />
           </Pressable>
         </>
       )}
@@ -550,98 +506,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: Colors.inkSecondary,
   },
-  journeyCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.card,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 10,
-    marginVertical: 6,
-  },
-  journeyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  journeyTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  journeyTitle: {
-    fontFamily: Typography.bold,
-    fontSize: 15,
-    color: Colors.ink,
-  },
-  journeyStatusPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: Radii.pill,
-  },
-  journeyStatusText: {
-    fontFamily: Typography.semiBold,
-    fontSize: 11,
-    color: Colors.greenText,
-  },
-  tilesContainer: {
-    gap: 8,
-  },
-  tileRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  tileBox: {
-    flex: 1,
-    borderRadius: Radii.inset,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 2,
-  },
-  tileLabel: {
-    fontFamily: Typography.regular,
-    fontSize: 11,
-    color: Colors.inkSecondary,
-  },
-  tileValue: {
-    fontFamily: Typography.latinBold,
-    fontSize: 13,
-  },
-  journeyActions: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingTop: 4,
-  },
-  journeyBtnSecondary: {
-    flex: 1,
-    height: 36,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.blueTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  journeyBtnSecondaryText: {
-    fontFamily: Typography.semiBold,
-    fontSize: 13,
-    color: Colors.blue,
-  },
-  journeyBtnPrimary: {
-    flex: 1,
-    height: 36,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.greenTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  journeyBtnPrimaryText: {
-    fontFamily: Typography.semiBold,
-    fontSize: 13,
-    color: Colors.greenText,
-  },
   option: {
     minHeight: 44,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.blueTint,
+    backgroundColor: Colors.primaryTint,
     justifyContent: 'center',
     paddingHorizontal: 18,
     paddingVertical: 8,
@@ -650,7 +518,7 @@ const styles = StyleSheet.create({
   optionText: {
     fontFamily: Typography.semiBold,
     fontSize: 15,
-    color: Colors.blue,
+    color: Colors.primary,
   },
   card: {
     backgroundColor: Colors.surface,
@@ -682,7 +550,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  moreText: { fontFamily: Typography.semiBold, fontSize: 14, color: Colors.blue },
+  moreText: { fontFamily: Typography.semiBold, fontSize: 14, color: Colors.primary },
   cardNote: {
     fontFamily: Typography.semiBold,
     fontSize: 12,
@@ -787,6 +655,6 @@ const styles = StyleSheet.create({
   orbLabel: {
     fontFamily: Typography.latinBold,
     fontSize: 12,
-    color: Colors.blue,
+    color: Colors.primary,
   },
 });

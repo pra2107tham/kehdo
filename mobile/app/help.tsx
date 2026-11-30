@@ -22,7 +22,7 @@ export default function HelpScreen() {
         <Card key={key} delay={i * 40} onPress={() => setTopic(key)}>
           <View style={styles.row}>
             <View style={styles.icon}>
-              <HelpCircle size={20} color={Colors.blue} />
+              <HelpCircle size={20} color={Colors.primary} />
             </View>
             <View style={styles.body}>
               <Text style={styles.title}>{TOPICS[key].title}</Text>
@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: {
-    width: 42, height: 42, borderRadius: 999, backgroundColor: Colors.blueTint,
+    width: 42, height: 42, borderRadius: 999, backgroundColor: Colors.primaryTint,
     alignItems: 'center', justifyContent: 'center',
   },
   body: { flex: 1, gap: 3 },

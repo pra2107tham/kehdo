@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
   },
   orbShadow: {
     elevation: 10,
-    shadowColor: Colors.blue,
+    shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.28,
     shadowRadius: 18,

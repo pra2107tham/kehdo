@@ -20,6 +20,13 @@ COPY data ./data
 # gateway serves the API alone and Metro serves the app in development.
 COPY web ./web
 
+# The Android build, served at /apk so a phone can install it without a cable.
+# Copied out of an already-pushed image rather than uploaded: dist/ is in
+# .gcloudignore because sending 109 MB on every deploy stalled the uplink.
+# ponytail: pinned to the image that first shipped it; after a new APK build,
+# drop dist/ from .gcloudignore and COPY dist ./dist for one deploy, then repin.
+COPY --from=asia-south1-docker.pkg.dev/gen-lang-client-0714748262/kehdo/backend@sha256:ee10e08fe1f142da984789843c7033b2b07c3aa7d75257a3c5e44bd138a1483c /app/dist ./dist
+
 # Cloud Run hands the port in; both services honour it.
 ENV PORT=8080
 EXPOSE 8080

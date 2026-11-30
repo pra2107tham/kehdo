@@ -62,7 +62,7 @@ export default function TicketScreen() {
     return (
       <Screen title="टिकट">
         <View style={styles.centerLoading}>
-          <ActivityIndicator size="large" color={Colors.blue} />
+          <ActivityIndicator size="large" color={Colors.primary} />
           <Text style={styles.loadingText}>टिकट लोड हो रहा है…</Text>
         </View>
       </Screen>
@@ -118,7 +118,7 @@ export default function TicketScreen() {
       <Card style={styles.ticketCard}>
         {/* Card Header: PNR & Status */}
         <View style={styles.cardHeader}>
-          <Pill text={`PNR: ${ticket.pnr}`} tone="blue" />
+          <Pill text={`PNR ${ticket.pnr}`} tone="blue" mono />
           <Pill
             text={cancelled ? 'रद्द' : 'कन्फर्म'}
             tone={cancelled ? 'red' : 'green'}
@@ -178,7 +178,7 @@ export default function TicketScreen() {
       {/* Aloud & Share Actions */}
       <View style={styles.actionsRow}>
         <Pressable onPress={readTicket} style={styles.actionBtn}>
-          <Volume2 size={18} color={Colors.blue} />
+          <Volume2 size={18} color={Colors.primary} />
           <Text style={styles.actionBtnText}>पढ़कर सुनाइए</Text>
         </Pressable>
         <Pressable onPress={shareTicket} style={[styles.actionBtn, styles.shareBtn]}>
@@ -195,8 +195,8 @@ export default function TicketScreen() {
           onPress={() => router.push('/pnr')}
           style={styles.shortcutTile}
         >
-          <View style={[styles.shortcutIcon, { backgroundColor: Colors.blueTint }]}>
-            <Search size={18} color={Colors.blue} />
+          <View style={[styles.shortcutIcon, { backgroundColor: Colors.primaryTint }]}>
+            <Search size={18} color={Colors.primary} />
           </View>
           <Text style={styles.shortcutText}>PNR स्थिति</Text>
         </Pressable>
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
   actionBtnText: {
     fontFamily: Typography.semiBold,
     fontSize: 14,
-    color: Colors.blue,
+    color: Colors.primary,
   },
   shortcutsRow: {
     flexDirection: 'row',
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
   homeBtn: {
     height: Sizes.control,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.blue,
+    backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 6,

@@ -19,6 +19,7 @@ CANCEL_PREVIEW = "cancel_preview"
 CANCEL_BOOKING = "cancel_booking"
 LIST_TICKETS = "list_tickets"
 TICKET_STATUS = "ticket_status"
+LIST_PASSENGERS = "list_passengers"  # served by the tools service over MCP
 
 # Knowledge
 ASK_KNOWLEDGE = "ask_knowledge"

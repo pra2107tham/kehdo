@@ -14,6 +14,7 @@ import {
 } from 'react-native-audio-api';
 
 import { GATEWAY_WS as GATEWAY } from '../gateway';
+import type { Journey } from '../components/JourneyCard';
 
 const MIC_RATE = 16000;
 const AGENT_RATE = 24000;
@@ -24,6 +25,13 @@ const CHUNK_SECONDS = 0.1;
 // frames while the agent speaks. Barge-in is then the orb tap, not the voice.
 // On a real phone with a headset, set this false to get spoken barge-in back.
 const HALF_DUPLEX = true;
+
+// Tuning, not logic. TAIL_MS is how long the speaker and the room keep
+// sounding after the last sample; WATCHDOG_MS is how far real playback may lag
+// the estimate before we accept that the end-of-audio event is never coming.
+// Both are physical, so both want checking on a real handset, not reasoning.
+const TAIL_MS = 400;
+const WATCHDOG_MS = 3000;
 
 export type OrbState = 'idle' | 'listening' | 'thinking' | 'speaking';
 
@@ -40,6 +48,8 @@ export type UiReply = {
   text: string;
   options?: UiOption[];
   items?: UiItem[];
+  /** Present on the review turn only: the booking as fields, not prose. */
+  journey?: Journey;
 };
 
 // One timeline, so a reply's buttons stay where they were asked instead of
@@ -77,6 +87,8 @@ export function useVoiceSession(lang: string, user = 'demo') {
   const [error, setError] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [level, setLevel] = useState(0);
+  // The PNR of a booking that just went through, which opens the ticket.
+  const [booked, setBooked] = useState('');
 
   const ws = useRef<WebSocket | null>(null);
   const sessionId = useRef<string | null>(null);
@@ -84,9 +96,17 @@ export function useVoiceSession(lang: string, user = 'demo') {
   const ctx = useRef<AudioContext | null>(null);
   const queue = useRef<AudioBufferQueueSourceNode | null>(null);
   // The mic is gated while the agent speaks (HALF_DUPLEX), so "is it still
-  // speaking" has to be right. The queue tells us itself, via the last buffer
-  // in it; the wall-clock estimate below is only a watchdog, in case that
-  // event never arrives and leaves the microphone deaf for good.
+  // speaking" has to be right — and it has to be the audio hardware saying
+  // so, not a guess about it. `speakingNow` is set when audio is queued and
+  // cleared only by the queue's own end-of-audio event. `speakingUntil` is a
+  // wall-clock estimate kept for one purpose: a watchdog, for the case where
+  // that event never fires and would leave the microphone deaf for good.
+  //
+  // Releasing the gate on the estimate is what leaked: when real playback
+  // lagged it, the mic opened over the speaker, and the agent's own voice came
+  // back as a user turn full of half-words.
+  const speakingNow = useRef(false);
+  const quietUntil = useRef(0);
   const speakingUntil = useRef(0);
   const micOnRef = useRef(false);
   const sent = useRef(0);
@@ -107,7 +127,11 @@ export function useVoiceSession(lang: string, user = 'demo') {
       q.connect(audio.destination);
       q.onbufferended = ({ isLastBufferInQueue }) => {
         if (!isLastBufferInQueue) return;
+        speakingNow.current = false;
         speakingUntil.current = 0;
+        // The speaker is still decaying and the room still ringing; without
+        // this the first thing the mic hears is the end of the agent.
+        quietUntil.current = Date.now() + TAIL_MS;
         setSpeaking(false);
       };
       q.start();
@@ -120,6 +144,7 @@ export function useVoiceSession(lang: string, user = 'demo') {
     const now = Date.now();
     const base = Math.max(now, speakingUntil.current);
     speakingUntil.current = base + (samples.length / AGENT_RATE) * 1000;
+    speakingNow.current = true;
     setSpeaking(true);
   }, []);
 
@@ -127,18 +152,22 @@ export function useVoiceSession(lang: string, user = 'demo') {
   // can never be started again.
   const stopPlayback = useCallback(() => {
     queue.current?.clearBuffers();
+    speakingNow.current = false;
     speakingUntil.current = 0;
+    quietUntil.current = 0; // the user asked for the floor; give it to them
     setSpeaking(false);
   }, []);
 
-  // Watchdog only. onBufferEnded normally clears the gate first; this catches
-  // the case where it does not fire at all. The second of slack keeps it from
-  // cutting the agent off mid-word when playback lags the estimate.
+  // Watchdog only, for a queue event that never arrives at all. The slack is
+  // generous on purpose: this firing while audio is still playing is the bug
+  // it used to cause, so it must lose every race against a real event.
   useEffect(() => {
     const id = setInterval(() => {
-      if (speakingUntil.current && Date.now() >= speakingUntil.current + 1000) {
+      if (speakingNow.current && Date.now() >= speakingUntil.current + WATCHDOG_MS) {
         console.log('[kehdo] playback watchdog: no end-of-queue event');
+        speakingNow.current = false;
         speakingUntil.current = 0;
+        quietUntil.current = Date.now() + TAIL_MS;
         setSpeaking(false);
       }
     }, 150);
@@ -220,6 +249,9 @@ export function useVoiceSession(lang: string, user = 'demo') {
             setSteps([]);
             setAgentPartial('');
             break;
+          case 'booked':
+            setBooked(msg.pnr);
+            break;
           case 'status':
             setBusy(msg.value === 'IN_PROGRESS');
             break;
@@ -285,7 +317,8 @@ export function useVoiceSession(lang: string, user = 'demo') {
         { sampleRate: MIC_RATE, bufferLength: MIC_RATE * CHUNK_SECONDS, channelCount: 1 },
         ({ buffer }) => {
           if (ws.current?.readyState !== WebSocket.OPEN) return;
-          if (HALF_DUPLEX && speakingUntil.current) return;
+          if (HALF_DUPLEX && (speakingNow.current || Date.now() < quietUntil.current))
+            return;
           const samples = buffer.getChannelData(0);
           ws.current.send(toInt16(samples));
           // ponytail: temporary level meter, delete once the mic is trusted.
@@ -382,6 +415,7 @@ export function useVoiceSession(lang: string, user = 'demo') {
       agentPartial,
       steps,
       error,
+      booked,
       say,
       choose,
       confirm,
@@ -390,6 +424,6 @@ export function useVoiceSession(lang: string, user = 'demo') {
       stopMic,
       interrupt: stopPlayback,
     }),
-    [connected, micOn, orb, level, turns, partial, agentPartial, steps, error, say, choose, confirm, reconnect, startMic, stopMic, stopPlayback]
+    [connected, micOn, orb, level, turns, partial, agentPartial, steps, error, booked, say, choose, confirm, reconnect, startMic, stopMic, stopPlayback]
   );
 }

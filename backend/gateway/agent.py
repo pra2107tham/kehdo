@@ -152,8 +152,6 @@ TOOLS_URL = os.getenv("KEHDO_TOOLS_URL", "http://127.0.0.1:9100/mcp")
 # The dict is reused, not rebuilt, so refreshing it reaches the MCP toolset
 # that was handed the same object.
 #
-# ponytail: refreshed on use; a single voice session running past the 50 minute
-# mark keeps a stale MCP header. Per-request minting if that ever matters.
 _HEADERS: dict[str, str] = {}
 _EXPIRES = 0.0
 
@@ -178,6 +176,12 @@ class _McpToolset(McpToolset):
     """Same BLOCKING behaviour as every other tool (docs/02 §5)."""
 
     async def get_tools(self, readonly_context=None):  # type: ignore[override]
+        # The agent is built once and the connection params copy the headers
+        # dict, so the token minted at build time froze there: an hour later
+        # every /mcp call 401'd and the agent ran with no tools at all, telling
+        # people it could not find any trains. This object is shared with the
+        # session manager, so refreshing it here reaches each new session.
+        self._connection_params.headers.update(tools_headers())
         return [_with_behavior(t) for t in await super().get_tools(readonly_context)]
 
 

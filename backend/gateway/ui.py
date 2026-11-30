@@ -5,6 +5,7 @@ screen is built from this tool's *arguments*. The gateway validates them with
 Pydantic; an invalid call comes back as a tool error the model can read and fix.
 """
 
+import json
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ValidationError, model_validator
@@ -27,11 +28,29 @@ class UiItem(BaseModel):
     note: Optional[str] = None  # availability, in the tool's own words
 
 
+class UiJourney(BaseModel):
+    """The booking as fields, so the review reads as a card and not a paragraph.
+
+    Every value here was quoted by a tool; the model copies them across, it
+    does not compute them. Strings, not codes, because the screen shows them
+    as they are — except `fare`, which the app formats and totals.
+    """
+
+    train: str  # "12951 · मुंबई राजधानी"
+    from_station: str  # "बांद्रा टर्मिनस (BDTS)"
+    to_station: str  # "नई दिल्ली (NDLS)"
+    date: str  # "21 नवंबर 2026"
+    travel_class: str  # "एसी 3 टियर (3A)"
+    passengers: list[str]  # ["प्रथम · 22 वर्ष · पुरुष"]
+    fare: int  # whole rupees, the total for everyone
+
+
 class UiReply(BaseModel):
     type: Literal["text", "single_choice", "multi_choice", "list"]
     text: str
     options: list[UiOption] = []
     items: list[UiItem] = []
+    journey: Optional[UiJourney] = None
 
     @model_validator(mode="after")
     def _shape_matches_type(self):
@@ -59,6 +78,7 @@ def ui_reply(
     text: str,
     options: Optional[list[UiOption]] = None,
     items: Optional[list[UiItem]] = None,
+    journey: Optional[UiJourney] = None,
 ) -> dict[str, Any]:
     """Show the user a screen. Call this exactly once at the end of every turn.
 
@@ -72,6 +92,16 @@ def ui_reply(
         "ALL_MUMBAI", "3A".
       items: For list. Each {value, title, subtitle, badge, note}; only value
         and title are required.
+      journey: The review, as fields, on the one turn that asks the user to
+        confirm and pay: {train, from_station, to_station, date, travel_class,
+        passengers, fare}. The app lays these out as a card, so `text` stays
+        one short sentence instead of carrying the whole booking as prose.
+        Every string is printed on screen exactly as you write it, so write
+        them in the user's language, the way you said them out loud: the
+        station as its full name with the code ("छत्रपति शिवाजी महाराज
+        टर्मिनस (CSMT)"), the date as a person reads it ("21 नवंबर 2026"),
+        never an ISO date or a bare code. `fare` alone is a number — whole
+        rupees, no symbol, the app formats it.
 
     Returns:
       {"status": "ok", "reply": {...}} once the screen is on its way, or
@@ -80,11 +110,44 @@ def ui_reply(
     """
     try:
         reply = UiReply(
-            type=type, text=text, options=options or [], items=items or []
+            type=type, text=text, options=options or [], items=items or [],
+            journey=journey,
         )
     except ValidationError as e:
         return {"status": "error", "error": _plain(e)}
     return {"status": "ok", "reply": reply.model_dump(exclude_none=True)}
+
+
+def pnr_of(payload: Any) -> str:
+    """The PNR inside a create_booking response, whatever MCP wrapped it in.
+
+    The model says the PNR out loud and then skips ui_reply, so paying by voice
+    ended on a conversation that showed nothing. The booking response is the
+    one dependable sign the ticket exists — and it arrives as a dict, as a list
+    of content blocks, or as a JSON string, depending on the tool's route.
+    """
+    return _dig(payload, "pnr", str) or ""
+
+
+def passengers_of(payload: Any) -> list[dict]:
+    """The saved passengers inside a list_passengers response, same wrapping."""
+    return _dig(payload, "passengers", list) or []
+
+
+def _dig(payload: Any, key: str, kind: type) -> Any:
+    """First `key` of type `kind` anywhere in a dict / list / JSON string."""
+    if isinstance(payload, dict):
+        if isinstance(v := payload.get(key), kind):
+            return v
+        return next((r for v in payload.values() if (r := _dig(v, key, kind))), None)
+    if isinstance(payload, list):
+        return next((r for v in payload if (r := _dig(v, key, kind))), None)
+    if isinstance(payload, str) and f'"{key}"' in payload:
+        try:
+            return _dig(json.loads(payload), key, kind)
+        except json.JSONDecodeError:
+            return None
+    return None
 
 
 def _plain(e: ValidationError) -> str:
@@ -113,8 +176,25 @@ def selfcheck() -> None:
     assert lst["reply"]["items"][0]["value"] == "11021"
     assert "subtitle" not in lst["reply"]["items"][0]  # exclude_none keeps replies small
     assert ui_reply("radio", "x")["status"] == "error"
+    rev = ui_reply(
+        "single_choice",
+        "पुष्टि करें?",
+        options=[{"label": "हाँ", "value": "CONFIRM"}, {"label": "नहीं", "value": "CANCEL"}],
+        journey={
+            "train": "12951 · मुंबई राजधानी", "from_station": "बांद्रा टर्मिनस (BDTS)",
+            "to_station": "नई दिल्ली (NDLS)", "date": "21 नवंबर 2026",
+            "travel_class": "एसी 3 टियर (3A)", "passengers": ["प्रथम · 22 वर्ष · पुरुष"],
+            "fare": 3155,
+        },
+    )
+    assert rev["status"] == "ok" and rev["reply"]["journey"]["fare"] == 3155, rev
+    assert "journey" not in ui_reply("text", "नमस्ते")["reply"]  # absent, not null
     print("ui.py ok")
 
+
+    assert pnr_of({"pnr": "8503814213"}) == "8503814213"
+    assert pnr_of({"result": {"content": [{"text": '{"pnr": "8412330071"}'}]}}) == "8412330071"
+    assert pnr_of({"error": "confirm_token missing or already used."}) == ""
 
 if __name__ == "__main__":
     selfcheck()

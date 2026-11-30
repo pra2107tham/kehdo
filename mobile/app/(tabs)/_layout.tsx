@@ -41,7 +41,7 @@ export default function TabLayout() {
               // room to sit between them.
               tabBarItemStyle: [styles.item, i === 1 && styles.leanLeft, i === 2 && styles.leanRight],
               tabBarIcon: ({ focused }) => (
-                <Icon size={22} color={focused ? Colors.blue : Colors.inkMuted} />
+                <Icon size={22} color={focused ? Colors.primary : Colors.inkMuted} />
               ),
               tabBarLabel: ({ focused }) => (
                 <Text style={[styles.label, focused && styles.labelOn]}>{label}</Text>
@@ -69,6 +69,6 @@ const styles = StyleSheet.create({
   leanLeft: { marginRight: 34 },
   leanRight: { marginLeft: 34 },
   label: { fontFamily: Typography.medium, fontSize: 11, color: Colors.inkMuted },
-  labelOn: { fontFamily: Typography.semiBold, color: Colors.blue },
+  labelOn: { fontFamily: Typography.semiBold, color: Colors.primary },
   dock: { position: 'absolute', alignSelf: 'center', alignItems: 'center' },
 });

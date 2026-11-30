@@ -40,7 +40,7 @@ export function DottedRouteRail({
           <View style={s.dotGrey} />
           <View style={s.line} />
           <View style={s.trainCircle}>
-            <Train size={12} color={Colors.blue} />
+            <Train size={12} color={Colors.primary} />
           </View>
           <View style={s.line} />
           <View style={s.dotBlue} />
@@ -100,7 +100,7 @@ const s = StyleSheet.create({
     width: TRAIN_CIRCLE,
     height: TRAIN_CIRCLE,
     borderRadius: TRAIN_CIRCLE / 2,
-    backgroundColor: Colors.blueTint,
+    backgroundColor: Colors.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -108,6 +108,6 @@ const s = StyleSheet.create({
     width: DOT,
     height: DOT,
     borderRadius: DOT / 2,
-    backgroundColor: Colors.blue,
+    backgroundColor: Colors.primary,
   },
 });

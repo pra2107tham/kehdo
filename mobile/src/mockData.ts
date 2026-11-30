@@ -11,7 +11,7 @@ export const MOCK_TRAINS_DATA: Train[] = [
     dep: '15:35',
     arr: '15:10',
     duration: '23h 35m',
-    date: '2026-11-21',
+    date: '2026-12-05',
     classes: [
       {
         code: 'SL',
@@ -52,7 +52,7 @@ export const MOCK_TRAINS_DATA: Train[] = [
     dep: '18:45',
     arr: '16:20',
     duration: '21h 35m',
-    date: '2026-11-21',
+    date: '2026-12-05',
     classes: [
       {
         code: 'SL',
@@ -93,7 +93,7 @@ export const MOCK_TRAINS_DATA: Train[] = [
     dep: '08:10',
     arr: '07:05',
     duration: '22h 55m',
-    date: '2026-11-21',
+    date: '2026-12-05',
     classes: [
       {
         code: 'SL',
@@ -133,7 +133,7 @@ export const MOCK_TICKETS_DATA: Ticket[] = [
     train_no: '11021',
     name: 'चालुक्य एक्सप्रेस',
     local: 'चालुक्य एक्सप्रेस',
-    date: '2026-11-21',
+    date: '2026-12-05',
     from_code: 'DR',
     from_local: 'दादर',
     to_code: 'TPTY',
@@ -221,7 +221,7 @@ export const MOCK_PNR_DATA: Record<string, any> = {
     from_local: 'दादर',
     to_code: 'TPTY',
     to_local: 'तिरुपति',
-    date: '2026-11-21',
+    date: '2026-12-05',
     travel_class: '3A',
     status: 'confirmed',
     coach: 'B2',

@@ -4,32 +4,34 @@ import { Easing } from 'react-native-reanimated';
 // cards: the canvas grounds it, a surface lifts the thing you act on, and an
 // inset strip holds the detail inside it (a PNR, a fare line, a route).
 export const Colors = {
-  bg: '#EEF2F6', // layer 0 — app canvas
+  bg: '#F6F3EC', // layer 0 — warm cream canvas
   surface: '#FFFFFF', // layer 1 — elevated cards
-  inset: '#F6F8FB', // layer 2 — nested strips inside a card
-  border: '#E4E9F1',
-  hairline: '#E3E8EF',
-  surfaceMuted: '#F6F8FB',
+  inset: '#F1EDE3', // layer 2 — nested strips inside a card
+  border: '#E5E0D4',
+  hairline: '#E8E3D8',
+  surfaceMuted: '#F1EDE3',
 
-  // Google Brand Palette
-  blue: '#1A73E8',
-  blueLight: '#4285F4',
-  blueTint: '#E8F0FE',
+  // Brand: forest green acts, royal blue is the user's own voice.
+  primary: '#1F4D3A',
+  primaryTint: '#E3EEE6',
+  blue: '#2F5BEA',
+  blueLight: '#5B7FF0',
+  blueTint: '#E6EDFD',
   red: '#EA4335',
   redTint: '#FCE8E6',
   yellow: '#FBBC05',
   yellowText: '#9A6700',
   yellowTint: '#FEF7E0',
-  green: '#34A853',
-  greenText: '#137333',
-  greenTint: '#E6F4EA',
+  green: '#2E8B57',
+  greenText: '#1F6B45',
+  greenTint: '#DFF2E6',
 
   // Text
   redText: '#C5221F',
 
-  ink: '#1F242D',
-  inkSecondary: '#525B6B',
-  inkMuted: '#788292',
+  ink: '#1C2420',
+  inkSecondary: '#55605A',
+  inkMuted: '#848C86',
 };
 
 // Status colours are a meaning, not a decoration: green is a seat you will
@@ -38,7 +40,7 @@ export const Tone = {
   green: { bg: Colors.greenTint, text: Colors.greenText },
   yellow: { bg: Colors.yellowTint, text: Colors.yellowText },
   red: { bg: Colors.redTint, text: Colors.redText },
-  blue: { bg: Colors.blueTint, text: Colors.blue },
+  blue: { bg: Colors.primaryTint, text: Colors.primary },
 } as const;
 
 export type ToneName = keyof typeof Tone;

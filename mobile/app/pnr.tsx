@@ -125,7 +125,7 @@ export default function PnrScreen() {
               )
             }
           >
-            <Volume2 size={18} color={Colors.blue} />
+            <Volume2 size={18} color={Colors.primary} />
             <Text style={styles.listenText}>{c.listen}</Text>
           </Pressable>
         </Card>
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     fontFamily: Typography.bold, fontSize: 24, color: Colors.ink, letterSpacing: 3,
   },
   go: {
-    height: Sizes.control, borderRadius: Radii.pill, backgroundColor: Colors.blue,
+    height: Sizes.control, borderRadius: Radii.pill, backgroundColor: Colors.primary,
     alignItems: 'center', justifyContent: 'center',
   },
   goOff: { opacity: 0.45 },
@@ -150,5 +150,5 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   train: { flex: 1, fontFamily: Typography.semiBold, fontSize: 17, color: Colors.ink },
   listen: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 4 },
-  listenText: { fontFamily: Typography.semiBold, fontSize: 15, color: Colors.blue },
+  listenText: { fontFamily: Typography.semiBold, fontSize: 15, color: Colors.primary },
 });

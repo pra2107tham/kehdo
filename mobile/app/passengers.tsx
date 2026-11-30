@@ -40,7 +40,7 @@ export default function PassengersScreen() {
     >
       {/* Privacy Notice */}
       <View style={styles.safeRow}>
-        <ShieldCheck size={18} color={Colors.blue} />
+        <ShieldCheck size={18} color={Colors.primary} />
         <Text style={styles.safeText}>
           आपके यात्रियों का ब्योरा सुरक्षित रहता है।
         </Text>
@@ -63,7 +63,7 @@ export default function PassengersScreen() {
                     {on ? (
                       <Check size={20} color="#FFFFFF" />
                     ) : (
-                      <User size={20} color={Colors.blue} />
+                      <User size={20} color={Colors.primary} />
                     )}
                   </View>
                   <View style={styles.who}>
@@ -80,7 +80,7 @@ export default function PassengersScreen() {
       </Async>
 
       <Pressable onPress={() => router.push('/saved-passengers')} style={styles.add}>
-        <Plus size={20} color={Colors.blue} />
+        <Plus size={20} color={Colors.primary} />
         <Text style={styles.addText}>नया यात्री जोड़िए</Text>
       </Pressable>
     </Screen>
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: Colors.blueTint,
+    backgroundColor: Colors.primaryTint,
     borderRadius: Radii.inset,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: Typography.medium,
     fontSize: 13,
-    color: Colors.blue,
+    color: Colors.primary,
   },
   row: {
     flexDirection: 'row',
@@ -110,19 +110,19 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   cardOn: {
-    borderColor: Colors.blue,
-    backgroundColor: '#F7FAFF',
+    borderColor: Colors.primary,
+    backgroundColor: Colors.inset,
   },
   avatar: {
     width: 44,
     height: 44,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.blueTint,
+    backgroundColor: Colors.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarOn: {
-    backgroundColor: Colors.blue,
+    backgroundColor: Colors.primary,
   },
   who: {
     flex: 1,
@@ -153,6 +153,6 @@ const styles = StyleSheet.create({
   addText: {
     fontFamily: Typography.semiBold,
     fontSize: 16,
-    color: Colors.blue,
+    color: Colors.primary,
   },
 });

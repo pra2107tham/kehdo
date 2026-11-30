@@ -157,9 +157,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceMuted,
     justifyContent: 'center',
   },
-  chipActive: { backgroundColor: Colors.blueTint },
+  chipActive: { backgroundColor: Colors.primaryTint },
   chipText: { fontFamily: Typography.semiBold, fontSize: 14, color: Colors.inkSecondary },
-  chipTextActive: { color: Colors.blue },
+  chipTextActive: { color: Colors.primary },
   card: {
     backgroundColor: Colors.surface,
     borderRadius: Radii.tile,
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   speakBtn: {
     height: 54,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.blue,
+    backgroundColor: Colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

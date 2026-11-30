@@ -76,7 +76,7 @@ export default function SavedPassengersScreen() {
             <Card key={p.id} delay={i * 40}>
               <View style={styles.row}>
                 <View style={styles.avatar}>
-                  <User size={20} color={Colors.blue} />
+                  <User size={20} color={Colors.primary} />
                 </View>
                 <View style={styles.who}>
                   <Text style={styles.name}>{p.local || p.name}</Text>
@@ -127,7 +127,7 @@ export default function SavedPassengersScreen() {
       ) : (
         <Inset style={styles.addBox}>
           <Pressable onPress={() => setAdding(true)} style={styles.add}>
-            <Plus size={20} color={Colors.blue} />
+            <Plus size={20} color={Colors.primary} />
             <Text style={styles.addText}>नया यात्री जोड़िए</Text>
           </Pressable>
         </Inset>
@@ -139,7 +139,7 @@ export default function SavedPassengersScreen() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: {
-    width: 42, height: 42, borderRadius: 999, backgroundColor: Colors.blueTint,
+    width: 42, height: 42, borderRadius: 999, backgroundColor: Colors.primaryTint,
     alignItems: 'center', justifyContent: 'center',
   },
   who: { flex: 1, gap: 2 },
@@ -155,11 +155,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, height: 44, justifyContent: 'center', borderRadius: Radii.pill,
     backgroundColor: Colors.inset, borderWidth: 1, borderColor: Colors.border,
   },
-  pillOn: { backgroundColor: Colors.blueTint, borderColor: Colors.blue },
+  pillOn: { backgroundColor: Colors.primaryTint, borderColor: Colors.primary },
   pillText: { fontFamily: Typography.medium, fontSize: 15, color: Colors.inkSecondary },
-  pillTextOn: { fontFamily: Typography.semiBold, color: Colors.blue },
+  pillTextOn: { fontFamily: Typography.semiBold, color: Colors.primary },
   addBox: { marginTop: 4 },
   add: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 8 },
-  addText: { fontFamily: Typography.semiBold, fontSize: 16, color: Colors.blue },
+  addText: { fontFamily: Typography.semiBold, fontSize: 16, color: Colors.primary },
   muted: { fontFamily: Typography.regular, fontSize: 15, color: Colors.inkMuted, padding: 16 },
 });

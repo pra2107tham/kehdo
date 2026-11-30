@@ -35,7 +35,7 @@ export default function OtpScreen() {
     >
       <Card>
         <View style={styles.iconBox}>
-          <Lock size={24} color={Colors.blue} />
+          <Lock size={24} color={Colors.primary} />
         </View>
         <Text style={styles.headline}>OTP दर्ज कीजिए</Text>
         <Text style={styles.subline}>
@@ -75,7 +75,7 @@ export default function OtpScreen() {
 const styles = StyleSheet.create({
   iconBox: {
     width: Sizes.input, height: Sizes.input, borderRadius: Radii.pill,
-    backgroundColor: Colors.blueTint, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: Colors.primaryTint, alignItems: 'center', justifyContent: 'center',
   },
   headline: { fontFamily: Typography.bold, fontSize: 23, color: Colors.ink },
   subline: { fontFamily: Typography.regular, fontSize: 15, lineHeight: 23, color: Colors.inkSecondary },
@@ -91,5 +91,5 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.yellowTint,
   },
   demoText: { fontFamily: Typography.semiBold, fontSize: 13, color: Colors.yellowText },
-  resendText: { fontFamily: Typography.semiBold, fontSize: 14, color: Colors.blue },
+  resendText: { fontFamily: Typography.semiBold, fontSize: 14, color: Colors.primary },
 });
